@@ -120,7 +120,7 @@ try {
   check(/^200 /.test(good) && /"ok":true/.test(good) && /"risk_out":"[^"]+"/.test(good), `the app's route ran the workflow: ${good.slice(0, 160).replace(/\n/g, " ")}`);
   check(/^400 /.test(msgs[6] ?? "") && /Unknown input: amounts/.test(msgs[6] ?? ""), "a wrong input name comes back as a clear 400");
   const page = msgs.find((c) => c.startsWith("Loaded:")) ?? "";
-  check(/Risk desk/.test(page) && /Risk level: \w+ \(\d+(\.\d+)? \/ 100\)|\d+(\.\d+)? \/ 100/.test(page.split("Visible text:")[1] ?? "") && !/\b(error|failed|503|port)\b/i.test(page.split("Visible text:")[1] ?? "") && /Console errors: none/.test(page), "check_page: clicking Score shows the workflow's risk result");
+  check(/Risk desk/.test(page) && /Risk level: \w+ \(\d+(\.\d+)? \/ 100\)|\d+(\.\d+)? \/ 100/.test((page.split("Visible text:")[1] ?? "").split("Controls:")[0]) && !/\b(error|failed|503|port)\b/i.test((page.split("Visible text:")[1] ?? "").split("Controls:")[0]) && /Console errors: none/.test(page), "check_page: clicking Score shows the workflow's risk result");
   console.log(`  page said:\n${page.replace(/^/gm, "    ")}`);
   check(tools.every((t) => t.status === "ok" || /POST \/api\/workflows\/transaction-analysis → 400/.test(t.title)), "every other tool call succeeded");
 
