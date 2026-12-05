@@ -1,0 +1,21 @@
+{
+  "name": "@polymuse/execution-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Generic local bridge: editor <-> Graftcode MCP gateways and generated Grafts. No per-function endpoints.",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "start:dev": "tsx src/server.ts --graft-config graft.config.dev.json",
+    "run-workflow": "tsx src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@polymuse/core": "workspace:^",
+    "@polymuse/integrations": "workspace:^",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}
