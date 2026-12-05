@@ -1,0 +1,40 @@
+{
+  "name": "polymuse",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Different languages. One canvas. Visual polyglot programming powered by Graftcode.",
+  "type": "module",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "setup": "pnpm install && pnpm --filter polymuse-transformations build",
+    "dev": "pnpm --filter @polymuse/editor dev",
+    "host": "pnpm --filter @polymuse/execution-host start",
+    "host:dev": "pnpm --filter @polymuse/execution-host start:dev",
+    "dev:shims": "tsx scripts/start-dev-shims.ts",
+    "build": "pnpm --filter polymuse-transformations build && pnpm --filter @polymuse/editor build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "smoke": "tsx scripts/smoke-test.ts",
+    "run-workflow": "tsx apps/execution-host/src/cli.ts",
+    "examples": "tsx scripts/build-examples.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@polymuse/core": "workspace:^",
+    "@polymuse/integrations": "workspace:^"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild",
+      "node-pty"
+    ]
+  }
+}

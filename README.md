@@ -1,0 +1,158 @@
+# ◈ POLYMUSE
+
+**Different languages. One canvas. Infinite possibilities.**
+
+> Built with Graftcode and EtriqAi for the Build Without APIs Hackathon.
+
+Polymuse is a node-based visual programming environment where the unit of composition is a **function**, not
+an API endpoint. Python, TypeScript (and any other Graftcode runtime) functions are hosted by
+**Graftcode Gateway**, discovered over **MCP**, turned into nodes automatically, wired together on a canvas and
+executed by a dependency-aware engine, without writing a single REST endpoint, gRPC service or client.
+
+```
+Native source code → Graftcode Gateway → callable functions → Polymuse node registry → visual workflow → execution engine
+```
+
+![demo workflow: Python statistics → TypeScript risk scoring → report](docs/demo.png)
+
+## What it does
+
+| | |
+|---|---|
+| **Discover** | Point at a Gateway's `/mcp` endpoint → `tools/list` → every exposed static method becomes a typed node. Add a function to the Python module, restart its Gateway, hit refresh: it appears. |
+| **Compose** | Drag nodes, connect ports. Connections are type-checked (`integer → number` ok, `string → number[]` rejected), cycles and double-wired inputs are refused, nested fields can be picked per edge (`stats.mean`). |
+| **Execute** | Kahn-scheduled DAG execution. Inputs resolve *connected > literal > default*, values are validated against schemas before invocation, failures block only their downstream, independent branches keep running. Timeouts, idempotent-only retries, cancellation. |
+| **Inspect** | Per node: resolved inputs, output, duration, attempts, error code, and the raw MCP/Graft response. Filterable execution trace, live problems panel. |
+| **Mix transports** | The same graph calls Python via **Graftcode MCP**, TypeScript via a **generated Graft** (Hypertube) *and* TypeScript via MCP. The engine only sees an `InvocationAdapter`. |
+| **Keep it** | Local-first IndexedDB workspaces, autosave, templates, JSON import/export (validated, credentials stripped), undo/redo, copy/paste, auto-layout, command palette, headless CLI runner. |
+
+## Quick start
+
+Requirements: Node 22+, pnpm, Python 3.11+, [uv](https://docs.astral.sh/uv/) and, for the real path, Graftcode Gateway `gg`
+([releases](https://github.com/grft-dev/graftcode-gateway/releases)).
+
+```bash
+pnpm setup                       # install + build the TS module
+```
+
+**1. Host the modules with Graftcode** (pick one)
+
+```bash
+export GC_PROJECT_KEY=...        # from the Graftcode portal: stable URLs. Never commit it.
+./scripts/start-services.sh      # or scripts/start-services.ps1 on Windows, or: docker compose up
+```
+
+| Module | MCP | Graft WebSocket | Vision |
+|---|---|---|---|
+| `services/python-analytics` | http://localhost:8101/mcp | ws://localhost:8001/ws | http://localhost:8001/GV |
+| `services/typescript-transforms` | http://localhost:8102/mcp | ws://localhost:8002/ws | http://localhost:8002/GV |
+
+No `gg` on this machine? `pnpm dev:shims` starts **dev stand-ins** on the same ports. They reflect the same
+modules into MCP so you can work on Polymuse itself. They are clearly labelled and are *not* Graftcode.
+
+**2. Verify the integration chain** (PRD §21.4): run this before trusting the UI.
+
+```bash
+pnpm smoke
+#  ✓ Python calculate_average([100,200,300]) = 200          (Graftcode MCP)
+#  ✓ Graft calculateRiskScore(2, 8) = 25 → classifyRisk = HIGH (generated Graft)
+#  ✓ TypeScript formatCurrency(200, INR) = ₹200.00          (Graftcode MCP)
+```
+
+**3. Run the editor**
+
+```bash
+pnpm host          # generic execution host: ws://127.0.0.1:7077   (pnpm host:dev = dev graft stand-in)
+pnpm dev           # http://127.0.0.1:5173
+```
+
+The *Transaction analysis* template loads on first start. Press **Ctrl+Enter**.
+
+**Headless:** the same engine runs without a browser:
+
+```bash
+pnpm run-workflow examples/transaction-analysis.json
+```
+
+## Desktop IDE
+
+`apps/desktop` is Polymuse as an Electron IDE: you write the functions **and** wire them, in one window.
+
+- **Projects are folders.** `polymuse.json` lists modules; `modules/<name>/` holds plain code; workflows are
+  `workflows/*.polymuse.json`, so they live in git next to the code.
+- **Modules in any Gateway language.** *New module* scaffolds Python, TypeScript, JavaScript, Java, C#, PHP or
+  Ruby, all verified end to end on `gg` 1.5.2. Every public static method becomes a node. Toolchains installed
+  while the IDE is open are picked up without a restart (Windows PATH is re-read from the registry).
+- **One Gateway per module, managed for you.** Polymuse builds the module (esbuild for TS, `javac -parameters` +
+  jar for Java, `dotnet build` for C#), starts `gg` on free ports, waits for MCP, discovers the functions, and restarts the Gateway when
+  you save. No `gg`? *Install Graftcode Gateway* downloads the latest release.
+- **IDE basics.** Monaco code editor with tabs, file explorer, integrated terminal (node-pty), Gateway output,
+  run trace, problems, command palette (Ctrl+K), resizable panes, keyboard-first.
+
+```bash
+pnpm --filter @polymuse/editor build     # renderer
+pnpm --filter @polymuse/desktop build    # main + preload
+pnpm --filter @polymuse/desktop start    # opens the IDE; "Open the sample project" to try it
+pnpm --filter @polymuse/desktop dist     # Windows installer (NSIS) in apps/desktop/release/
+pnpm --filter @polymuse/desktop dist:linux   # AppImage + tar.gz (build on Linux; node-pty is native)
+node apps/desktop/scripts/smoke.mjs      # real-gg smoke test of the packaged flow (needs gg)
+```
+
+| Shortcut | |
+|---|---|
+| Ctrl+Enter | Run the workflow |
+| Ctrl+S | Save file / workflow (saving module code restarts its Gateway) |
+| Ctrl+K | Command palette |
+| Ctrl+Shift+E / G / F / W | Explorer / Services / Functions / Workflows |
+| Ctrl+` | Terminal · Ctrl+J panel · Ctrl+B side bar · Ctrl+Shift+N new module |
+
+## Generated Graft setup
+
+1. Open Vision for the Node gateway (`http://localhost:8002/GV`), copy the **exact** npm install command, run it
+   inside `apps/execution-host/`.
+2. `cp apps/execution-host/graft.config.example.json apps/execution-host/graft.config.json` and fill in the
+   package name and export **from Vision**. Do not guess them.
+3. `pnpm host`. The host logs `graft svc-transforms-graft … OK (3 methods)`.
+
+If the Graft can't be verified on the day, the demo still runs MCP-only: swap the three Graft nodes for the
+identically named MCP nodes from *TypeScript Transforms* (PRD §21.4 fallback).
+
+## Repository
+
+```
+apps/desktop           Electron IDE: projects, module scaffolds + builds, Gateway manager, terminal, embedded host
+apps/editor            React + React Flow + Monaco renderer (runs in Electron or a plain browser)
+apps/execution-host    generic WS bridge: MCP sessions + installed Grafts, CLI runner. No per-function endpoints
+packages/core          types, zod schemas, validator, Kahn scheduler, resolver, executor, registries (no React)
+packages/integrations  MCP client/discovery/normalisation, Graft + local adapters, host protocol
+packages/persistence   IndexedDB workspaces, sanitised import/export, local credential store
+packages/ide-protocol  typed bridge between the renderer and the Electron main process
+services/              plain business logic: python-analytics, typescript-transforms (+ dev stand-ins)
+examples/              transaction-analysis.json, statistics-pipeline.json (generated by scripts/build-examples.ts)
+infrastructure/        gateway CORS config, gg Dockerfiles
+e2e/                   Playwright suite (starts gateways, host, editor)
+```
+
+## Tests
+
+```bash
+pnpm test        # 38 unit/integration tests: validator, scheduler, resolver, executor, normalisers, wire convention, persistence
+pnpm e2e         # 6 Playwright flows: discover+run, inspector, drag/connect/undo, gateway failure, export/import, reload
+pnpm typecheck
+```
+
+## Security
+
+- Gateway project keys and AI keys live in env vars only; the editor build only exposes `POLYMUSE_PUBLIC_*`.
+- Exports drop credential references, URL userinfo, secret-looking query params and parameters.
+- Imports are size-capped and schema-validated before they touch the editor.
+- The execution host binds to `127.0.0.1`, accepts only allow-listed browser origins, connects only to
+  allow-listed hosts (`POLYMUSE_ALLOWED_HOSTS`) and only calls methods declared in `graft.config.json`.
+- MCP tool descriptions are treated as untrusted text. Retries are off unless a function is idempotent.
+- Graftcode does not authenticate runtime calls by itself: keep Gateways on localhost / isolated networks.
+
+## Docs
+
+[`docs/GRAFTCODE.md`](docs/GRAFTCODE.md) · [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/DEMO.md`](docs/DEMO.md) · [`docs/PRD.md`](docs/PRD.md)
+
+MIT licensed.

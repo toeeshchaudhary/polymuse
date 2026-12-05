@@ -1,0 +1,13 @@
+# Graftcode Gateways for the demo modules. Host ports match the editor defaults:
+#   Python  MCP http://localhost:8101/mcp   WS ws://localhost:8001/ws
+#   Node    MCP http://localhost:8102/mcp   WS ws://localhost:8002/ws  (generated Grafts call this)
+# Export GC_PROJECT_KEY first (stable MCP/registry URLs). Never commit it.
+services:
+  python-gateway:
+    build: { context: ., dockerfile: infrastructure/docker/python-gateway.Dockerfile }
+    environment: [GC_PROJECT_KEY]
+    ports: ["127.0.0.1:8001:80", "127.0.0.1:8101:81"]
+  node-gateway:
+    build: { context: ., dockerfile: infrastructure/docker/node-gateway.Dockerfile }
+    environment: [GC_PROJECT_KEY]
+    ports: ["127.0.0.1:8002:80", "127.0.0.1:8102:81"]
