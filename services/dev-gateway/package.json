@@ -1,0 +1,14 @@
+{
+  "name": "@polymuse/dev-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DEV STAND-IN MCP hosts used only when Graftcode Gateway (gg) is not installed.",
+  "scripts": {
+    "node": "tsx ts_shim.ts --package ../typescript-transforms --port 8102",
+    "python": "uv run --with \"mcp<2\" --with uvicorn python python_shim.py --module ../python-analytics/analytics.py --port 8101"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  }
+}
