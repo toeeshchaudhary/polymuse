@@ -1,0 +1,20 @@
+{
+  "name": "Sample",
+  "version": 1,
+  "modules": [
+    {
+      "name": "python-analytics",
+      "dir": "modules/python-analytics",
+      "language": "python",
+      "entry": "analytics.py",
+      "className": "Analytics"
+    },
+    {
+      "name": "typescript-transforms",
+      "dir": "modules/typescript-transforms",
+      "language": "typescript",
+      "entry": "src/transformations.ts",
+      "className": "Transformations"
+    }
+  ]
+}
