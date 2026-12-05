@@ -109,6 +109,23 @@ const api: PolymuseDesktopApi = {
     onWorkflowLog: (cb) => on(IPC.workflowApiLog, cb)
   },
 
+  deploy: {
+    settings: () => invoke(IPC.deploySettings),
+    saveSettings: (patch) => invoke(IPC.deploySaveSettings, patch),
+    test: () => invoke(IPC.deployTest),
+    targets: () => invoke(IPC.deployTargets),
+    start: (req, wait) => invoke(IPC.deployStart, req, wait),
+    list: () => invoke(IPC.deployList),
+    get: (slug) => invoke(IPC.deployGet, slug),
+    stop: (slug) => invoke(IPC.deployStop, slug),
+    restart: (slug) => invoke(IPC.deployRestart, slug),
+    rollback: (slug) => invoke(IPC.deployRollback, slug),
+    remove: (slug, data) => invoke(IPC.deployRemove, slug, data),
+    logs: (slug) => invoke(IPC.deployLogs, slug),
+    open: (slug) => invoke(IPC.deployOpen, slug),
+    onEvent: (cb) => on(IPC.deployEvent, cb)
+  },
+
   extensions: {
     search: (query, opts) => invoke(IPC.extSearch, query, opts),
     details: (namespace, name, version, targetPlatform) => invoke(IPC.extDetails, namespace, name, version, targetPlatform),

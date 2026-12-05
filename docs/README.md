@@ -53,9 +53,8 @@ Markdown files directly (`home/lib/docs.ts`), so these documents are already par
   limitations and the wire convention.
 - [`AGENT-PLAN.md`](AGENT-PLAN.md) — Muse design, model/provider decision, tools, trust model,
   milestones and testing.
-- [`DEPLOY.md`](DEPLOY.md) — deployment plan: a hosted control plane, build workers and runner
-  nodes, Cloudflare-tunnel ingress, preview vs production URLs, the `polymuse` CLI, in-app UX,
-  security and phases.
+- [`DEPLOY.md`](DEPLOY.md) — deployment plan: one `polymuse-deploy` container, a server URL + token
+  in Settings, bundle upload, subdomain routing, the `polymuse` CLI and the in-app Deploy panel.
 
 ### Packages and services
 
@@ -70,11 +69,12 @@ Markdown files directly (`home/lib/docs.ts`), so these documents are already par
 - [`../apps/editor`](../apps/editor) — React editor.
 - [`../apps/execution-host`](../apps/execution-host) — generic WebSocket bridge and CLI.
 - [`../packages/runtime`](../packages/runtime) — Electron-free lifecycle (module builds, gateways,
-  app processes, workflow API) shared by the desktop, the build worker and the runtime container
-  (planned).
+  app processes, workflow API) shared by the desktop and the deploy server (planned).
+- [`../packages/deploy-client`](../packages/deploy-client) — bundle packing and the deploy-server
+  HTTP/SSE client, shared by the desktop and the CLI (planned).
 - [`../packages/cli`](../packages/cli) — the `polymuse` command (planned, see [`DEPLOY.md`](DEPLOY.md)).
-- [`../services/cloud`](../services/cloud) — deployment control plane: auth, projects, releases,
-  deployments, scheduler, env (planned, see [`DEPLOY.md`](DEPLOY.md)).
+- [`../services/deploy-server`](../services/deploy-server) — the deploy server container: build,
+  run, route by subdomain, dashboard (planned, see [`DEPLOY.md`](DEPLOY.md)).
 - [`../services/python-analytics/README.md`](../services/python-analytics/README.md),
   [`../services/typescript-transforms/README.md`](../services/typescript-transforms/README.md) —
   demo modules and how they are hosted.

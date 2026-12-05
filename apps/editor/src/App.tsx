@@ -15,6 +15,7 @@ import { FileExplorer } from "./components/sidebar/FileExplorer";
 import { GatewaysView } from "./components/sidebar/GatewaysView";
 import { NewModuleDialog } from "./components/sidebar/NewModuleDialog";
 import { NewAppDialog } from "./components/app/NewAppDialog";
+import { DeployDialog } from "./components/deploy/DeployDialog";
 import { NodeLibrary } from "./components/sidebar/NodeLibrary";
 import { WorkflowsView } from "./components/sidebar/WorkflowsView";
 import { MusePanel } from "./components/muse/MusePanel";
@@ -27,6 +28,7 @@ import { CANVAS_TAB, useEditor } from "./stores/editor";
 import { useProject } from "./stores/project";
 import { useRuntime } from "./stores/runtime";
 import { useUi, type SideView } from "./stores/ui";
+import { wireDeploy } from "./stores/deploy";
 
 function Toast() {
   const toast = useRuntime((s) => s.toast);
@@ -116,6 +118,7 @@ function useShellShortcuts() {
 
 export function App() {
   useEffect(() => {
+    wireDeploy();
     void bootstrap();
   }, []);
   useShellShortcuts();
@@ -189,6 +192,7 @@ export function App() {
       <ConnectionDialog />
       <NewModuleDialog />
       <NewAppDialog />
+      <DeployDialog />
       <CommandPalette />
       {isDesktop && <MuseReview />}
       <Toast />

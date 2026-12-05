@@ -1,0 +1,26 @@
+{
+  "name": "@polymuse/deploy-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One container that builds and runs Polymuse deployments behind a subdomain router.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --dev && node dist/index.js",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@polymuse/deploy-client": "workspace:^",
+    "@polymuse/ide-protocol": "workspace:^",
+    "@polymuse/runtime": "workspace:^",
+    "busboy": "^1.6.0",
+    "tar": "^7.4.3"
+  },
+  "devDependencies": {
+    "@types/busboy": "^1.5.4",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2"
+  }
+}

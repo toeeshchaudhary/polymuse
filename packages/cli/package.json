@@ -1,0 +1,23 @@
+{
+  "name": "@polymuse/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The `polymuse` command: deploy projects to a polymuse-deploy server.",
+  "bin": {
+    "polymuse": "dist/cli.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && node dist/cli.js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@polymuse/deploy-client": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2"
+  }
+}

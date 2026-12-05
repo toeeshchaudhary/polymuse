@@ -1,516 +1,441 @@
-# Deployment
+# Deployment (v1)
 
-How a Polymuse project becomes a URL **on our servers**, for people who will never read a deploy log.
+One Docker container we run, one URL in Settings, one token. Polymuse uploads a bundle, the
+container builds and runs it, and returns a link. No accounts, no quotas, no regions, no cloud
+vendor — `docker compose up` and you have a deploy server.
 
-Status: **plan**. Supersedes the earlier local-tunnel sketch. Nothing implemented yet.
-
----
-
-## 1. The model
-
-Deployment is a hosted service. The user's machine is the **authoring** environment; it is not the
-server, and it does not need to stay open.
-
-```
-Polymuse (desktop)                     Polymuse Cloud (ours)
-──────────────────                     ─────────────────────────────────────────────
-project folder                         control plane   Postgres · object storage
-  modules/  workflows/  apps/          build workers   Docker, per-language images
-  ↓ bundle (source only, ~KBs–MBs)     runner nodes    Docker + cloudflared
-upload ──────────────────────────────▶ deploy → release artifact → container → public URL
-```
-
-Every deploy returns a URL immediately, builds run on our machines, and the app keeps running
-after the laptop closes. Cloudflare **Tunnel** is the ingress: each runner node holds one outbound
-tunnel, so nodes need no public IP, no open ports, no load balancer and no certificate management.
-Cloudflare terminates TLS and proxies to the node; the node routes by hostname to the right
-container.
-
-**Temporary URL is the default.** An anonymous user can deploy from inside Polymuse without an
-account and gets a working link in ~40 seconds that expires in 24 hours. Signing in keeps links,
-adds production URLs, custom domains and rollbacks.
-
-Product surfaces: **Deploy** (the action), **Preview URL** (temporary, per release) and
-**Production URL** (`<slug>.polymuse.app`, promoted).
+Status: **shipped** (`services/deploy-server`, `packages/deploy-client`, `packages/cli`, desktop IPC, editor UI).
+This document is the reference for what exists, not a proposal.
 
 ---
 
-## 2. Vocabulary
+## 1. Shape
 
-| Term | Meaning |
-|---|---|
-| **Project** | A Polymuse project uploaded to the cloud. Owns releases, env, domains, a volume. |
-| **Bundle** | The uploaded tar.gz: `polymuse.json`, `modules/`, `workflows/`, `apps/<target>/`, a manifest. Source only. |
-| **Release** | An immutable, content-hashed build of a bundle. Same bundle ⇒ same release ⇒ no rebuild. |
-| **Deployment** | One running instance of a release. Has an environment, a hostname, a container and a lifetime. |
-| **Preview** | Deployment whose URL is temporary and tied to a release hash. |
-| **Production** | Deployment that `<slug>.polymuse.app` currently points at. |
-| **Runner** | A machine we operate that runs containers and one `cloudflared` tunnel. |
-| **Gate** | A tiny per-deployment reverse proxy on the runner: request counts, rate limits, protection, health errors. |
-| **Build worker** | A short-lived container that turns a bundle into a release artifact. |
+```
+Polymuse (desktop / CLI)                     polymuse-deploy (one container)
+────────────────────────                     ───────────────────────────────────────
+Settings: server URL + token                 :8787
+  http://localhost:8787         ──upload──▶  POST /v1/deploy   (tar.gz bundle)
+                                             build → run → route by subdomain
+  https://app.toeesh.gay        ◀──URLs────  http://<slug>.localhost:8787
+                                             https://<slug>.toeesh.gay (when DNS is on)
+```
+
+- The server is a **single-tenant runner**: one process, one token, many apps as managed child
+  processes inside the container. Per-app containers are a later swap, not a dependency.
+- The desktop app never serves anything. It only packs and uploads.
+- `toeesh.gay` is only needed for public links. Locally everything works on `*.localhost`.
 
 ---
 
-## 3. What can be deployed
+## 2. The container
 
-Deploying is per **target**, not per project. The dialog lists targets; the CLI takes one.
-
-| Target | Source | Visitor sees | Build |
-|---|---|---|---|
-| **App** | `apps/<name>/` | The full-stack app | `npm ci`, `npm run build` |
-| **Workflow** | `workflows/<name>.polymuse.json` with input/output nodes | A generated form (no build step) | none |
-
-A project can have both. The default target is the app if one exists, else the workflow that was
-last opened. A release contains only the chosen target plus every module it reaches (computed from
-the workflow DAG and the app's `/api/workflows` calls), so we do not ship unrelated code.
-
----
-
-## 4. Deploy flow
+New service, `services/deploy-server/`:
 
 ```
-1  Seal      desktop collects the target, modules, workflows, env keys → tar.gz, sha256
-2  Upload    POST /v1/projects/:id/releases (multipart, resumable, ≤50 MB)
-3  Build     worker extracts, installs, builds modules and app, writes release artifact
-4  Release   artifact stored by hash; build log archived; release immutable
-5  Schedule  control plane picks a runner with capacity for the release's runtime image
-6  Run       runner pulls artifact (cached by hash), starts container, waits for health
-7  Route     DNS record + tunnel ingress for the hostname; Gate starts counting
-8  Verify    control plane fetches the public URL; only then is it "live"
+services/deploy-server/
+  Dockerfile
+  docker-compose.yml        # or a service in the root compose
+  src/
+    index.ts                # wiring, startup, shutdown
+    api.ts                  # routes, token auth
+    state.ts                # data/state.json, deployments, releases
+    build.ts                # extract → npm install → module builds → app build
+    runner.ts               # child processes, ports, health, logs, restart on boot
+    router.ts               # Host → app proxy (HTTP + WebSocket)
+    html.ts                 # dashboard, workflow form page, error page
+    errors.ts               # BuildError → structured DeployError
 ```
 
-Steps 1–2 happen in the desktop process (or CLI). 3–8 are server-side. Every phase emits a
-structured event:
+Image base: `node:22-bookworm-slim` + `python3` + `unzip` + **`gg`** (downloaded at build time,
+`GG_VERSION` build arg). Everything the runtime needs to host Python and Node modules. Java/.NET
+later by adding them to the image; the build/runtime code is per-language already.
 
-```ts
-interface DeployEvent {
-  deployment: string;
-  phase: "sealing" | "uploading" | "queued" | "building" | "packaging" | "starting" | "routing" | "verifying" | "live" | "failed" | "stopped";
-  message: string;              // one plain sentence, shown verbatim
-  progress?: number;            // only when real (upload bytes, build steps)
-  at: string;
-  error?: DeployError;
-}
-
-interface DeployError {
-  phase: string;
-  code: string;                 // stable: "npm_install_failed", "tsc_error", "module_build_failed", …
-  message: string;              // plain language, no stack
-  file?: string;                // project-relative
-  line?: number;
-  logTail?: string[];           // last 40 lines, for Details
-}
-```
-
-### 4.1 Temporary vs production
-
-| | Preview (default) | Production |
-|---|---|---|
-| URL | `<slug>-<hash6>.polymuse.app` | `<slug>.polymuse.app` |
-| Account | optional (anonymous = 24 h) | required |
-| Lifetime | 7 days signed in, 24 h anonymous | until replaced or deleted |
-| Data | ephemeral volume (seeded from production on first deploy) | persistent per project |
-| Protection | public by default; passcode or owner-only optional | public; optional passcode |
-| Promote | `Deploy to production` re-points the alias at this release | — |
-
-Anonymous deploys exist because the first deploy must be free of friction: no sign-up, no card.
-Limits (per IP): 3 deploys/24 h, 2 concurrent builds, one running app, 256 MB, 30 min TTL extension
-once. The URL banner says "Expires in 23h · Sign in to keep it".
-
----
-
-## 5. Architecture
-
-```
-                        ┌──────────── Cloudflare (DNS, TLS, WAF) ─────────────┐
-                        │  *.polymuse.app  ·  custom hostnames (SaaS)         │
-                        └───────────────┬─────────────────────────────────────┘
-                                        │ tunnel (outbound only)
-┌───────────────────────────────────────┼───────────────────────────────────────────────┐
-│ control plane (Node/TS service)       │                                               │
-│  api/ auth/ projects/ releases/       │   ┌────────── runner node ───────────────┐    │
-│  deployments/ env/ domains/ billing   │   │ cloudflared (one tunnel, remote cfg) │    │
-│  scheduler (bin-pack, single region)  │   │ ingress: host → 127.0.0.1:<gatePort> │    │
-│  janitor (TTL, orphans, volumes)      │   │ agent (poll + WS): docker, logs,     │    │
-│  Postgres · S3/R2 · job queue         │   │        health, artifact cache        │    │
-└───────────────┬───────────────────────┘   │ Gate1 ─▶ container ─▶ app:3000       │    │
-                │ build jobs                │ Gate2 ─▶ container ─▶ app:3000       │    │
-                ▼                           └──────────────────────────────────────┘    │
-┌───────────────────────────── build workers ─────────────────────────────────────────┐
-│ docker run polymuse/build:<langset>  → install, module builds, app build → artifact  │
-└──────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-Three services, self-hosted, all in the existing `docker-compose.yml`:
-
-| Service | Stack | Why |
-|---|---|---|
-| `services/cloud` (control plane) | Node + Fastify, Postgres (`pg` + SQL migrations), S3 client (R2 or MinIO), no Redis (Postgres `FOR UPDATE SKIP LOCKED` queue) | Matches the repo's TS; small ops surface |
-| Build worker | Node + Docker CLI, same image definitions as the runtime | Reuses `packages/runtime` build steps |
-| `polymuse-agent` (runner daemon) | Node + Dockerode + `cloudflared` | Polls control plane; no inbound ports |
-
-**Reuse, not rewrite.** `packages/runtime` (extracted from `apps/desktop/src/main`: `languages.ts`,
-`gg.ts`, `gateways.ts`, `apps.ts`, `project.ts`, `workflow-api.ts`, Electron-free) becomes the
-single implementation of "build a module", "start gateways", "serve workflows API" and "start the
-app". The desktop, the build worker and the runtime container all import it. One bug fix, three
-places fixed.
-
-### 5.1 Runner node and ingress
-
-One remotely-managed Cloudflare Tunnel per node (token stored in the node's service env):
-`cloudflared tunnel run --token …`. The control plane owns the ingress config via the Cloudflare
-API (`PUT /accounts/:id/cfd_tunnel/:id/configurations`), so nodes never hold routing state:
+`docker-compose.yml` in the repo root gets:
 
 ```yaml
-ingress:
-  - hostname: invoice-4f2a.polymuse.app
-    service: http://127.0.0.1:41001
-  - hostname: invoice.polymuse.app
-    service: http://127.0.0.1:41002
-  - service: http_status:404
+services:
+  deploy:
+    build:
+      context: ./services/deploy-server
+      args: { GG_VERSION: "1.5.2" }
+    ports: ["8787:8787"]
+    volumes: ["./deploy-data:/data"]
+    environment:
+      # Empty = generate on first boot, print it, write /data/token
+      POLYMUSE_DEPLOY_TOKEN: ${POLYMUSE_DEPLOY_TOKEN:-}
+      # Optional. Without it, URLs are http://<slug>.localhost:8787
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-}
+      PUBLIC_SCHEME: ${PUBLIC_SCHEME:-http}
+    restart: unless-stopped
 ```
 
-Each deployment has a **Gate** on the runner: a ~200-line `node:http` proxy that owns
-
-- the stable local port the tunnel points at (the container can restart without DNS changes),
-- request/visitor counters (honest, in-memory, per deployment),
-- rate limiting (60 req/min/IP, burst 30) and optional passcode / owner-only protection,
-- a branded 502 while the app is restarting ("Polymuse is restarting this app"),
-- `x-forwarded-*`, a `no-transform` hint for SSE, and log capture.
-
-DNS: one proxied CNAME per hostname to `<tunnel-uuid>.cfargotunnel.com`, created via the Cloudflare
-API. Moving a deployment to another runner updates the CNAME (TTL 60). Production promotion updates
-the alias's CNAME and the two tunnel configs; previews are never repointed.
-
-**Cloudflare limits to design around:** origin response timeout is 100 s (send headers early:
-SSE heartbeat at 5 s for long workflow runs), request body limit 100 MB (our cap is 50 MB),
-WebSockets are supported, and quick HTTP retries are at Cloudflare's discretion — apps must be
-idempotent or we pin retries at the Gate.
-
-### 5.2 Container runtime
-
-The runtime image contains the runtimes for the languages in the release and nothing else:
-`polymuse/runtime:node`, `:node-python`, `:node-jvm`, `:node-dotnet`, `:all`. The build worker picks
-the smallest image that covers the release's module runtimes; the scheduler only places a
-deployment on a node that has that image (warm cache), pulling it otherwise.
-
-Per deployment:
-
-```
-docker run -d --name pm-<deploymentId> \
-  --memory 512m --cpus 1 --pids-limit 256 --read-only \
-  -v /var/polymuse/artifacts/<releaseHash>:/app:ro \
-  -v /var/polymuse/data/<projectId>:/data \
-  -p 127.0.0.1:<gatePort>:3000 \
-  -e PORT=3000 -e NODE_ENV=production -e DATA_DIR=/data \
-  -e POLYMUSE_WORKFLOW_API=http://127.0.0.1:7077 -e POLYMUSE_TOKEN=<per-release> \
-  --health-cmd "curl -fsS localhost:3000/health" \
-  polymuse/runtime:node-python
-```
-
-The image's entrypoint is `packages/runtime`'s server mode: it starts one `gg` per module on
-loopback ports, waits for MCP readiness, starts the workflow sidecar (the same `WorkflowApi`
-contract the desktop uses), then the app. It reports readiness on stdout
-(`@@polymuse ready`) and handles `SIGTERM` by stopping the tree. No Electron, no filesystem
-assumptions outside `/app` and `/data`.
-
-User code is untrusted: containers only (never host processes), read-only root, no host mounts
-except the two volumes, per-project bridge network, egress allowed (package APIs) but capped
-with `--ulimit`/TC later, log rotation at 10 MB × 3.
-
-### 5.3 Build system
-
-A build is `docker run --rm -v <src>:/src -w /src polymuse/build:<langset> polymuse-build`:
-
-1. `npm ci --no-audit --no-fund` if a lockfile exists, else `npm install`.
-2. Module builds via `packages/runtime/languages.ts` (esbuild for TS, `javac -parameters` for Java,
-   `dotnet publish`, etc.) and `.d.ts` generation.
-3. `npm run build` for the app; copy `dist/`, `server/`, `package.json`, lockfile, module targets,
-   `workflows/` into the artifact.
-4. Workflow-only releases skip 1–3 and generate the form app (§7).
-
-Artifacts are tar.gz by release hash in R2; runners cache them on local disk (LRU, 20 GB). Build
-cache key = target + modules + workflows + lockfile + runtime image tag; an unchanged bundle that
-was built before returns the existing release in under a second.
-
-Builds are queued per project (max 1) and globally (max CPU-bound workers). A build that exceeds
-10 minutes is killed with `build_timeout` and the log archived.
+- `docker compose up -d deploy` → `http://localhost:8787` + a token on stdout and in
+  `./deploy-data/token`.
+- Bind `0.0.0.0:8787`; every request except `GET /v1/health` needs
+  `Authorization: Bearer <token>`. The token is 32 random bytes, compared in constant time.
+- The server exposes **only** the router port. App ports, gateway ports and the workflow sidecar
+  are on loopback inside the container.
 
 ---
 
-## 6. CLI
+## 3. Bundle
 
-`@polymuse/cli`, bin `polymuse`. The same engine as the in-app flow, over the same HTTP API.
-Auth: `polymuse login` uses a device flow (opens the browser, polls, stores a token in
-`~/.polymuse/config.json`, mode 0600). CI uses `POLYMUSE_TOKEN`.
+The client packs the project, not `node_modules`:
 
 ```
-polymuse login | logout | whoami
-polymuse deploy [target] [--prod] [--env preview|production] [--json] [--no-wait]
-polymuse status [--json]
-polymuse logs <deployment> [-f] [--json]
-polymuse promote <deployment>
-polymuse rollback [--to <release|deployment>]
-polymuse open [deployment]
-polymuse env list | env set K=V … | env rm K | env pull
-polymuse domains add <host> | domains list | domains rm <host>
-polymuse releases list | releases inspect <id>
-polymuse destroy <deployment> | projects list | projects rm
-polymuse build            # release only, no deploy; prints the release hash
-polymuse doctor           # local project validity + auth + network; exit 3 if blocked
+polymuse.json
+deploy.json                    # what to build and how to run it
+modules/<name>/…               # source, lockfiles, build inputs
+workflows/<name>.polymuse.json  # only what the target reaches
+apps/<name>/…                  # source, package.json, lockfile (app target only)
 ```
 
-`deploy` prints the story, `--json` prints NDJSON events then the final `Deployment`; exit codes
-`0` ok, `1` failed, `2` usage, `3` preflight, `4` auth, `5` build, `6` runtime, `7` quota.
-`--no-wait` returns after upload, so CI can do other work. `polymuse deploy` inside a project with
-no `.polymuse.json` infers the target; `--target` overrides.
+`deploy.json` (generated by Polymuse, not hand-written):
 
-The desktop installer puts the `polymuse` shim on the integrated terminal's `PATH`, so the same
-commands work inside Polymuse's terminal and in a normal shell. Same engine ⇒ the Deployments view
-updates live whichever door was used.
+```jsonc
+{
+  "format": 1,
+  "project": "my-project",
+  "target": { "kind": "app", "name": "invoice" },
+  "app": {
+    "dir": "apps/invoice",
+    "build": { "cmd": "npm", "args": ["run", "build"] },   // omitted when absent
+    "start": { "cmd": "npm", "args": ["start"] },
+    "port": 3000,
+    "health": "/api/health"
+  },
+  "workflows": ["invoice-check"],
+  "modules": [{ "name": "analytics", "language": "python", "runtime": "python" }],
+  "env": { "RESEND_KEY": "…" },        // v1: plain, the server is yours
+  "hash": "sha256 of the bundle"       // verified server-side
+}
+```
+
+Rules: exclude `node_modules`, `dist`, `data`, `.git`, `.polymuse`; max 50 MB and 5 000 files;
+reject `..` paths and symlinks that escape. Workflow targets skip `apps/` entirely.
 
 ---
 
-## 7. Workflow deployments
-
-A workflow with input/output nodes is already a form in the IDE (`app/` block). On the server it
-needs no build: a generated dependency-free page (inline HTML/CSS/JS, ~250 lines) served by a
-`node:http` server that proxies to the in-container workflow sidecar:
+## 4. API
 
 ```
-GET  /workflows              contract (inputs, outputs, labels, types)
-POST /workflows/<name>/run   { inputs } → { ok, status, durationMs, outputs, errors }
+GET    /v1/health                    unauth: { ok, version, domain, apps, runtimes }
+POST   /v1/deploy                    multipart: `bundle` (tar.gz) + `manifest` (deploy.json JSON),
+                                     optional `name`, `force` → 202 { deployment }
+GET    /v1/apps                      list Deployment[]
+GET    /v1/apps/:slug                one Deployment (404 when unknown)
+GET    /v1/apps/:slug/events         SSE DeployEvent: { slug, phase, message, error? }
+GET    /v1/apps/:slug/logs           text (ring buffer, last 2 000 lines; `?n=` to trim)
+GET    /v1/apps/:slug/logs?follow=1  SSE log stream
+POST   /v1/apps/:slug/start | stop | restart
+POST   /v1/apps/:slug/rollback       previous release
+DELETE /v1/apps/:slug                stop + delete (keeps data unless `?data=true`)
+GET    /                             HTML dashboard: apps, links, start/stop
+GET    /workflows                    (on an app host) generated form page
+POST   /workflows/:name/run          (on an app host) runs the workflow
 ```
 
-- Rendered fields match input types: number, text, list/JSON, CSV; outputs render as text, table,
-  JSON or image, with the same honest `success` / `partial` / `failed` states as the IDE.
-- The workflow token stays inside the container; the browser only talks to the page.
-- Runs are serialised (engine concurrency 1) with a queue; the page shows "one request at a time".
-- No `npm install`, so a workflow deploy is live in seconds — the right default for the non-coder
-  who built a canvas and wants to show it to someone.
+Deploy is asynchronous: upload returns `202 { deployment }` immediately, and the client follows
+`events` until `live` or `failed`. Re-uploading the same bundle hash while the app is `live`
+returns that app with a `dedupe` note instead of rebuilding; `force` rebuilds anyway. Build
+failures answer `422 { error }` (or land as a failed event when the build started after upload);
+transport failures are `4xx`/`5xx` with a sentence in `error.message`.
 
-If the workflow references an external MCP server, the release records the endpoint and requires
-the secret to be set as an env var; preflight says so in plain words.
+`GET /` is a small server-rendered page with the app list and links — the "it works" check when
+someone runs the container for the first time. No JS framework, no build.
 
 ---
 
-## 8. Data, state, files
+## 5. Build and run inside the server
 
-| Thing | Where |
-|---|---|
-| Users, projects, releases, deployments, env keys, domains, runners | Postgres |
-| Bundles + release artifacts + archived build logs | R2 / MinIO (`s3://polymuse/{bundle,release,log}/<hash>`) |
-| Live deploy state | Postgres rows + in-memory in the control plane; the runner is authoritative for processes |
-| App data | `/var/polymuse/data/<projectId>` on the runner, mounted at `/data`; survives releases |
-| Preview data | ephemeral volume per deployment, deleted with it (seeded from production on first preview) |
-| Secrets | Postgres, encrypted with a KMS key (or `age`-encrypted file in v1); injected as env at start, never in artifacts |
-| Logs | Tail in Postgres (10k lines/deployment), full log in R2; SSE stream while live |
-| Metrics | Prometheus on the control plane and agent; Grafana later |
+### 5.1 Build
 
-`deployments` is the central table:
+1. Stream the upload to `/data/apps/<slug>/releases/<hash>/`, verify the declared hash, extract.
+2. Write the bundle's manifest next to the source as `deploy.json` (the release keeps its own copy;
+   `polymuse.json` only lists modules).
+3. `npm ci --omit=dev` (or `npm install` when no lockfile) with `npm_config_cache=/data/cache/npm`.
+4. Module builds with `packages/runtime/languages.ts`, per module, skipping modules whose spec has
+   no build step (Python/PHP/Ruby source *is* the artifact).
+5. App target only: run the app's `build` command when the manifest has one.
+6. Mark the release ready. The artifact is the extracted folder plus build output; the hash is the
+   release id.
 
-```sql
-id, project_id, release_id, env('preview'|'production'), status, hostname,
-url, created_at, expires_at, runner_id, container_id, gate_port,
-cpu, memory, volume_id, protection('public'|'passcode'|'owner'), passcode_hash,
-error_code, error_message, requested_by, promoted_from
+A build failure returns `{ phase: "building", error: { code, message, file?, line?, logTail } }`
+and keeps the previous release running. Plain progress steps are emitted: `Unpacked → Installing
+packages → Building modules → Building app → Ready`.
+
+### 5.2 Run
+
+Per app, a child process started by `runner.ts`:
+
+```
+env PORT=<internal port> DATA_DIR=/data/apps/<slug>/data NODE_ENV=production
+    POLYMUSE_API=http://127.0.0.1:<sidecar port> POLYMUSE_TOKEN=<generated per app>
 ```
 
-Production is an alias row (`projects.production_deployment_id`), so "promote" is a pointer move
-plus DNS/ingress update, and "rollback" points it at an older deployment still running or restarts
-its release.
+Then the same sequence the desktop uses (`packages/runtime`):
+one `gg` per module → wait for MCP → workflow sidecar (`WorkflowApi` over the release's
+workflows) → the app's `start` command. Health is polled on `health` (default `/`) for 60 s.
+
+Internal ports are allocated from 41000 upward and never published. `runner.ts` keeps logs in
+memory (last 2 000 lines) and in `/data/apps/<slug>/logs/current.log`, restarts a crashed app
+with backoff (1 s, 2 s, 5 s, 15 s), and restarts everything marked `running` on server boot.
+
+Data lives at `/data/apps/<slug>/data` (app template honours `DATA_DIR`, one small change).
+Releases are kept: last 5 per app, older deleted with their build output.
+
+### 5.3 Routing
+
+`router.ts` on `0.0.0.0:8787`:
+
+- `Host: <slug>.localhost` / `<slug>.toeesh.gay` → proxy to that app's internal port.
+- Bare host (`localhost:8787`, `deploy.toeesh.gay`) → dashboard.
+- Unknown subdomain → 404 "No app called `<slug>`."
+- `GET /__pm/health` on any host → JSON, for the app console.
+- WebSocket upgrades are piped (a deployed app may use them).
+- A crashed/starting app returns a branded 503 page, not a browser error.
+- Adds `x-forwarded-for/proto/host`, `no-transform` (SSE), and strips `x-polymuse-*`.
+
+Local URLs work with zero setup because browsers resolve `*.localhost` to `127.0.0.1` (RFC 6761).
+When `PUBLIC_DOMAIN` is set the same router answers on real subdomains; no code path changes.
 
 ---
 
-## 9. Security and abuse
+## 6. `toeesh.gay`
 
-- **Auth**: magic link + GitHub OAuth; sessions are `httpOnly` cookies, API tokens hashed at rest.
-- **Anonymous tier**: IP + browser fingerprint rate limits, 24 h TTL, no custom domains, no env
-  secrets, lower CPU, and a CAPTCHA (Turnstile) after 2 deploys.
-- **Isolation**: containers, read-only root, no host PID/IPC, per-project network, resource caps.
-  Add gVisor for the anonymous tier before opening sign-ups widely.
-- **Build sandbox**: build containers also untrusted, no network after install phase (offline step
-  for `npm run build`), 10 min cap.
-- **Uploads**: 50 MB, 5k files, path traversal checks, symlink rejection, executable-bit mask.
-- **Egress**: allow-list for install (`registry.npmjs.org`, PyPI, Maven, NuGet, Packagist, RubyGems)
-  during build; runtime egress open but metered (abuse signal: proxy/miner traffic).
-- **Protection at the Gate**: passcode (6 digits, HMAC cookie), owner-only (session cookie), rate
-  limits, request body cap, no directory listing, security headers, `noindex` on previews.
-- **Secrets**: never logged, redacted in build output, not included in bundles; `env pull` is
-  explicit.
-- **Cloudflare** terminates TLS and gives WAF/DDoS; origin is reachable only through the tunnel.
-- **Tenant boundaries**: every query scoped by user/org; signed artifact URLs expire in 5 min.
+Two stages, no rewrite between them:
+
+**Now (local).** `PUBLIC_DOMAIN` empty. URLs are `http://invoice.localhost:8787`. Share on the same
+machine; on the LAN use `http://invoice.localhost:8787` from another device only if the browser
+resolves it (it won't) — so also print `http://<lan-ip>:8787/?app=invoice` in the dashboard, and
+have the router accept `?app=` as a fallback when the Host has no subdomain.
+
+**Public (when you want it).** Point the domain at the server:
+
+- *Server has a public IP*: wildcard DNS `*.toeesh.gay` A/AAAA → that IP, set
+  `PUBLIC_DOMAIN=toeesh.gay`, `PUBLIC_SCHEME=https`, and put Cloudflare in front (proxied) for TLS.
+- *Server is behind NAT (the local case)*: run `cloudflared` next to the deploy container, create a
+  named tunnel, and add a wildcard public hostname `*.toeesh.gay` → `http://deploy:8787`. Cloudflare
+  terminates TLS; the server needs no ports open.
+
+Add `cloudflared` as a commented-out compose service with `TUNNEL_TOKEN` so switching on public
+links is "uncomment + paste token + set `PUBLIC_DOMAIN`". The deploy server never manages
+certificates or DNS itself.
+
+App URL format: `https://<slug>.toeesh.gay`. Slug = app name, lowercased, dashes, collision gets
+`-2`. Reserved: `www`, `api`, `deploy`, `admin`.
 
 ---
 
-## 10. In-app UX
+## 7. CLI
 
-Placement matches VS Code/DESIGN.md, no new visual language:
+`packages/cli`, bin `polymuse`, no Electron. It uses `packages/deploy-client` (packing + HTTP),
+shared with the desktop app.
 
-1. **Deploy button** in the App Preview toolbar and in the workflow App view header, labelled
-   **Deploy** with a cloud-up icon. Not "share" — the link is durable.
-2. **Command palette**: `Deploy: Deploy…`, `Deploy: Deploy to production`, `Deploy: Open URL`,
-   `Deploy: Copy URL`, `Deploy: Logs`, `Deploy: Rollback`, `Deploy: Sign in`.
-3. **Status bar** item while anything is live: success dot + `Live · invoice` (no accent blue).
-4. **Deployments view** in the Workflows sidebar section: rows of target, status, URL, age, menu
-   (open, copy, logs, protect, promote, stop). Recent releases below a divider. No new
-   activity-bar icon.
-5. **Muse tool** `deploy({target?})` → `{ url, release, expiresAt }`, so "put this online" works.
+```
+polymuse login --url http://localhost:8787 --token <token>
+polymuse config                        # show effective server, token hint, source
+polymuse deploy [path] [--target <app|workflow>] [--name <slug>]
+                [--env K=V]… [--json] [--no-wait] [--force]
+polymuse list
+polymuse status <slug> [--json]
+polymuse logs <slug> [-f] [--json]
+polymuse open <slug>
+polymuse start|stop|restart <slug>
+polymuse rollback <slug>
+polymuse remove <slug> [--data]
+polymuse doctor
+```
 
-The dialog (480 px, `dialog` token), anonymous path:
+Config precedence: flags → `POLYMUSE_DEPLOY_URL` / `POLYMUSE_DEPLOY_TOKEN` → `~/.polymuse/deploy.json`
+(mode 0600). `login` verifies with `GET /v1/health` (plus an authed `GET /v1/apps`) before saving.
+
+Target resolution: read `polymuse.json`, list `apps/` (directories with `package.json`) and
+`workflows/`. One candidate → use it. Several → picker on a TTY (`↑/↓/enter`, plain readline),
+error with the list when not a TTY. `--target` is `app:invoice` or `workflow:report`.
+
+Output:
+
+```
+$ polymuse deploy --target app:invoice
+◈ polymuse  invoice  →  http://localhost:8787
+
+  ✓ Packed      412 KB
+  ✓ Uploaded    0.4 s
+  ✓ Packages    1.9 s
+  ✓ Modules     analytics (python), transforms (node)
+  ✓ Built       2.1 s
+  ✓ Started     :41002
+  ✓ Live        http://invoice.localhost:8787
+
+  Data: /data/apps/invoice/data · Release 9f2a1c4e
+  Logs: polymuse logs invoice -f
+```
+
+Exit codes: `0` ok, `1` failed, `2` usage, `3` no server configured, `4` auth, `5` build,
+`6` runtime, `7` upload. `--json` = NDJSON events, final object last. `--no-wait` returns after
+upload. `doctor` checks: project valid, bundle size, server reachable, token accepted, gg/python
+present on the server (reported by `/v1/health`), and writes nothing.
+
+The desktop installer puts a `polymuse` shim on the integrated terminal's `PATH`, so the same
+commands work inside Polymuse and in any shell; both surfaces hit the same server, so the in-app
+list updates live.
+
+---
+
+## 8. The in-app interface
+
+### 8.1 Settings
+
+The Deploy server form (`components/deploy/DeploySettings.tsx`) opens from the command palette,
+from the dialog's setup prompt, and from its empty state. Fields:
+
+```
+Deploy server
+  URL     [ http://localhost:8787        ]  [ Test connection ]
+  Token   [ ••••••••••••••••••  ] [show] [ Save ]
+  Status  ● Connected · polymuse-deploy 0.1.0 · 2 apps
+```
+
+- **Save and test** calls `GET /v1/health` then an authed `GET /v1/apps`, and shows
+  `Connected · v<version> · n deployments` or a sentence ("Can't reach the deploy server. Is it
+  running?", "The deploy server rejected the token.").
+- The token is stored in the main process (`settings.json`, mode 0600) and never sent back to the
+  renderer; the renderer only learns `hasToken` and `tokenHint` (last 4 characters).
+- Leaving the token field blank keeps the saved one, so URL edits don't require re-pasting.
+
+### 8.2 Deploy dialog
+
+Opened from: the App Preview toolbar (**Deploy**), the workflow App view header (**Deploy**), the
+command palette, and the status-bar pill. 480 px, `dialog` token.
 
 ```
 ┌ Deploy ──────────────────────────────────────────────┐
-│  Invoice App                     apps/invoice       │
-│  React + Express · 2 modules · 1 workflow            │
+│  What to deploy   [ Invoice App        ▾ ]           │
+│  Address          [ invoice              ]           │
 │                                                      │
-│  [ Deploy ]                        [ Sign in ]       │
+│  ✓ Packing                                           │
+│  ◐ Building          Building app                    │
+│  ○ Starting                                          │
+│  ○ Live                                              │
 │                                                      │
-│  ✓ Packaged            412 KB                        │
-│  ✓ Uploaded            0.4 s                         │
-│  ◐ Building…           Installing packages           │
-│    · Built app                                       │
-│    · Starting                                        │
-│                                                      │
-│  Free preview · expires in 24 hours                  │
-│  No account needed. Sign in to keep it.              │
+│  Uploads source; the server builds it.               │
+│                       [ Cancel ]  [ Deploy ]         │
 └──────────────────────────────────────────────────────┘
 ```
 
-Live:
+Live (same dialog):
 
 ```
-  https://invoice-4f2a.polymuse.app      [copy] [open] [QR]
-  ● Live · 12s · 4 requests
-  24h preview · [Deploy to production] [Stop]
+  ✓ App is live
+  http://invoice.localhost:8787        [copy] [open]
+  Anyone with this link can use it while the server runs.
+                                     [ Done ]
 ```
 
-Rules: one primary action per state; sentence case; 26 px controls; never show npm or Docker
-output unless Details is opened; no fake progress; no invented numbers; reduced-motion safe;
-keyboard `⌘↵` deploys, `⌘C` copies, `Esc` closes; every failure has a fix or a next step. Build
-errors carry `{file,line}` and open the file on click; every failure offers **Ask Muse to fix it**
-(the phase, code and last 40 log lines are preloaded into the prompt).
+Failure (same dialog, red block):
 
-### 10.1 Error translation
+```
+  ✕ TypeScript error in src/App.tsx:42
+    src/App.tsx:42
+    Details · Ask Muse to fix it
+                                     [ Done ] · [ Try again ]
+```
 
-Server-side, so we can structure real build failures instead of regexing logs on the client.
+Every phase is a row with a check/spinner/dot; only the active row animates, and the server's
+latest message sits next to it. No fake progress. The dialog stays open and locked while a build
+runs; **Ask Muse to fix it** hands the error to Muse in the side panel with the file and line.
+Closing the dialog does not cancel the build.
+
+### 8.3 Sidebar and status bar
+
+- **Deployments** collapsible list at the bottom of the Workflows sidebar (no new activity-bar
+  icon). Rows: status dot, slug (opens the dialog), and on hover open / start-stop / remove. The
+  header is `Deployments n`.
+- **Status bar** item while anything is live or building, and only in a project: rocket +
+  `2 live` / `Deploying…`; clicking opens the dialog.
+- **Command palette**: `Deploy…`, `Deploy: server settings…`.
+- **Muse tool** `deploy({ target? })` → live URL, so "put this online" works and the link lands in
+  the chat (it goes through the same autonomy approval as other writes).
+
+---
+
+## 9. Error translation
+
+The server returns structured errors (`code`, `message`, `file`, `line`, `logTail`); the UI shows
+one sentence + one fix, never a stack.
 
 | Code | Shown |
 |---|---|
-| `npm_install_failed` | "A package the app needs couldn't be installed. [Details] [Ask Muse]" |
-| `tsc_error` | "TypeScript error in `src/foo.ts:42`. [Open file]" |
-| `module_build_failed` | "The `analytics` module (Python) failed to build. [Details]" |
-| `runtime_missing` | "This project uses Java, which isn't enabled on your plan yet." |
-| `app_build_failed` | "The app built, but `npm run build` failed. [Details] [Ask Muse]" |
-| `app_start_failed` | "The app started and stopped. Its log has the reason. [Details]" |
-| `health_timeout` | "The app didn't answer within 60 s. [Details] [Restart]" |
-| `quota_exceeded` | "You've used today's free deploys. Sign in for more." |
+| `unreachable` | "Can't reach the deploy server. Is it running? [Copy command]" |
+| `unauthorized` | "The token doesn't match. [Open settings]" |
+| `npm_install_failed` | "A package couldn't be installed. [Details] [Ask Muse]" |
+| `tsc_error` | "TypeScript error in `src/App.tsx:42`. [Open file]" |
+| `module_build_failed` | "The `analytics` module failed to build. [Details]" |
+| `app_build_failed` | "`npm run build` failed. [Details] [Ask Muse]" |
+| `start_failed` | "The app started and stopped. [Logs]" |
+| `health_timeout` | "The app didn't answer in 60 s. [Logs] [Restart]" |
 | `bundle_too_large` | "This app is 63 MB; the limit is 50 MB. [What's included]" |
-| `external_service` | "A service this workflow calls is unreachable. [Details]" |
+| `runtime_missing` | "The server has no Java runtime. Add it to the image." |
+| `port_conflict` | (internal; retried on the next port) |
 
 ---
 
-## 11. API (control plane)
+## 10. Files and changes (build checklist)
 
-```
-POST /v1/auth/device                     → { deviceCode, userCode, url }
-POST /v1/auth/device/token               → { token }        (poll)
-GET  /v1/me
-GET  /v1/projects
-POST /v1/projects                        { name } → project
-POST /v1/projects/:id/releases           multipart bundle → { release, cached }
-GET  /v1/projects/:id/releases
-POST /v1/projects/:id/deployments        { releaseId, env } → deployment
-GET  /v1/deployments/:id
-GET  /v1/deployments/:id/events          SSE
-GET  /v1/deployments/:id/logs            SSE | text
-POST /v1/deployments/:id/promote
-POST /v1/deployments/:id/restart
-DELETE /v1/deployments/:id
-GET  /v1/projects/:id/env                (keys + values for owners)
-PUT  /v1/projects/:id/env
-POST /v1/projects/:id/domains            { host }
-GET  /v1/projects/:id/usage
-POST /v1/anonymous/deployments           multipart bundle → { deployment, expiresAt }
-GET  /v1/health
-```
+Shipped as:
+- `services/deploy-server/` — `Dockerfile`, `src/{index,config,state,build,runner,router,api,html,errors}.ts`,
+  `scripts/build.mjs` (esbuild → `dist/index.js`). Plain `node:http` + `busboy`; no framework, no DB.
+- `packages/deploy-client/` — `bundle.ts` (pack + exclude rules + hash + `deploy.json` manifest),
+  `client.ts` (`DeployClient`), `config.ts` (`~/.polymuse/deploy.json`, 0600), `types.ts`.
+  Shared by desktop and CLI.
+- `packages/cli/` — `src/cli.ts`, `scripts/build.mjs` (bin `polymuse`).
+- `packages/runtime/` — `languages.ts`, `node-declarations.ts`, `gateways.ts`, `apps.ts`,
+  `workflow-api.ts`, `gg.ts` (no Electron import). Desktop and server both import it.
 
-Bundles are uploaded with a content hash; a repeat upload returns the existing release
-(`cached: true`) and skips the build entirely. Webhook/CI usage is the same API with a token.
+Changed:
+- `packages/ide-protocol` — `DeploySettings`, `DeployTarget`, `Deployment`, `DeployEvent`,
+  `DeployError`, `IPC.deploy*` and `window.polymuse.deploy`.
+- `apps/desktop/src/main/settings.ts` — add `deploy: { url, token }`.
+- `apps/desktop/src/main/index.ts` — deploy IPC handlers; pack via `deploy-client`, upload, forward
+  SSE events to the renderer.
+- `apps/desktop/src/preload/index.ts` — `deploy` namespace.
+- `apps/editor` — `stores/deploy.ts`, `components/deploy/{DeployDialog,DeploySettings}.tsx`,
+  buttons in `AppPreview` and the workflow App view, Deployments list in `WorkflowsView`,
+  palette entries, status bar item.
+- `apps/desktop/src/main/muse/app-tools.ts` — `deploy` tool.
+- `app-template.ts` — `server/db.ts` honours `DATA_DIR`; the server's `start` script stays runnable
+  after `npm ci --omit=dev` (keep `tsx` a normal dependency).
+- Root `docker-compose.yml`, `README.md`, `docs/README.md`, `PRD.md`, website guide.
 
----
-
-## 12. Operations, cost, scale
-
-- **v1 footprint**: 1 control-plane VM + 1–2 runner nodes + 1 builder, Postgres, R2. All in
-  `docker-compose.yml` for self-hosting; production on Fly/Railway/Hetzner is a phase-4 choice,
-  not a dependency.
-- **Per app**: ~150–250 MB RSS idle (Node + Python `gg` + app), 0.25–0.5 vCPU. A 16 GB runner
-  handles ~40–60 small apps. Bin-pack by memory; one deployment per project per environment.
-- **Builds** dominate cost: cache by hash, reuse node_modules when the lockfile is unchanged
-  (extract from the previous artifact), and cap anonymous builds.
-- **Idle scale-to-zero** (phase 5): stop containers after 30 min without requests, wake on the
-  next request via the Gate (which holds the request while starting). Saves most of the RAM.
-- **Backups**: nightly `pg_dump` to R2 + object versioning; volumes snapshotted weekly.
-- **Observability**: Prometheus metrics (`deploy_duration`, `build_duration`, `container_restarts`,
-  `gate_requests`, `runner_memory`), structured logs, alert on build failure rate and runner
-  capacity.
-- **Regions**: single region at launch; a region is a runner pool + tunnel, and the scheduler
-  places by region later. Build workers are region-local.
+Testing:
+- Unit: bundle exclusions/hash, target resolution, host router (subdomain, `?app=`, 404, WS),
+  token auth, error mapping.
+- Integration: `deploy-server` started in-process on a temp dir; deploy a fixture app; fetch it
+  through the router; stop; redeploy with changes; rollback.
+- E2E: sample project → deploy from the dialog → link loads → edit → redeploy → same URL.
+- CLI: `--json` shape, exit codes, `doctor`, non-TTY target error.
+- No network required in tests (localhost only).
 
 ---
 
-## 13. Phases
+## 11. Deliberately not in v1
 
-| Phase | Scope | Done when |
-|---|---|---|
-| **0. Extract runtime** | `packages/runtime` from desktop main (languages, gg, gateways, apps, project, workflow-api) behind `RuntimeEnv`; desktop imports it; no behaviour change | desktop smoke passes; no `electron` import in the package |
-| **1. Walk the dog** | `services/cloud` minimal (auth-less single user), bundle upload, one build worker, one runner with agent + cloudflared, app deploys, Gate, SSE logs, CLI `deploy/status/logs/open` | `polymuse deploy` from a laptop yields a public URL; app survives the laptop closing |
-| **2. Preview + production** | accounts, previews vs production, promote/rollback, env vars, DNS + tunnel automation, workflow deploys, TTL janitor | a non-coder deploys a workflow in <45 s and gets a lasting URL |
-| **3. Desktop integration** | IPC + Deploy dialog, status bar, Deployments view, error translation, Muse tool, anonymous tier + Turnstile | the whole flow works from the UI with no terminal |
-| **4. Domains + polish** | custom hostnames (Cloudflare for SaaS), passcodes/protection, logs drawer, usage/quotas, billing hooks | a user points their own domain at an app |
-| **5. Scale** | multi-node scheduling, image cache, scale-to-zero, gVisor for anonymous, regions, backups/restore drill | 100 apps on 3 nodes, p95 deploy < 90 s |
-
-Phases 1–3 are the product. Phase 4 is the "real app" milestone. Phase 5 is operations.
+Accounts, teams, quotas, billing, anonymous tiers, build minutes, regions, idle sleep, custom
+domains per app, per-app containers, secret encryption, scale-to-zero. All are additive:
+- accounts → token becomes a key with an owner, same API;
+- per-app containers → swap `runner.ts` process spawning for `docker run` with the Docker socket;
+- caps → middleware on the same endpoints;
+- cloud → the same server behind a load balancer, state in Postgres.
 
 ---
 
-## 14. Non-goals (v1)
+## 12. Settled
 
-- Serving deployments from the user's machine (the local `Run app` preview already covers iteration;
-  no tunnels on the desktop).
-- Collaborative editing, teams/orgs (single-user accounts first).
-- Static-only optimization (everything is a container; a static deploy is a special case later).
-- Serverless functions as a separate primitive (a workflow is the primitive).
-- Multi-region, autoscaling beyond bin-packing, blue/green (rollback is a pointer move).
-- Marketplace/billing implementation (hooks only).
-
----
-
-## 15. Open decisions
-
-1. **Anonymous deploys** — yes/no? Recommendation: yes, 24 h, it is the whole pitch for a
-   non-coder. Cost: abuse surface; mitigate with Turnstile + 1 running app per IP.
-2. **Domain** — `polymuse.app` (or `.dev`). Subdomain scheme: `<slug>-<hash6>` previews,
-   `<slug>` production.
-3. **Build location** — server-side only (recommended: reproducible, laptop needs no toolchains) or
-   allow uploading a locally built artifact for speed?
-4. **Language tiers** — which runtimes ship in v1 images? Recommendation: Node + Python (the two
-   verified demo modules), add JVM/.NET after; PHP/Ruby last.
-5. **Persistence for previews** — ephemeral (recommended) or copy of production data?
-6. **Free tier limits** — 3 deploys/day, 1 project, 24 h previews; paid adds production URLs,
-   domains, persistent data. Confirm before building quotas.
-7. **Cloudflare account model** — one account, one zone, per-node remotely-managed tunnels
-   (recommended) vs per-deployment tunnels.
-
----
-
-## 16. Docs to update when this lands
-
-| Change | Update |
-|---|---|
-| New package `@polymuse/runtime`, `@polymuse/cli`, `services/cloud` | `ARCHITECTURE.md`, `README.md` repository map, `docs/README.md` |
-| New IPC surface | `packages/ide-protocol/src/index.ts`, `ARCHITECTURE.md` |
-| New Muse tool | `AGENT-PLAN.md`, website **Build with Muse** |
-| User-visible deploy | `PRD.md` status table, website guide (**Deploy** section with preview/production caveats) |
-| New commands | `README.md`, `CREATING-NODES.md` when it affects manual runs |
+1. **Port** `8787`. Override with `PORT`.
+2. **Slug source**: app/workflow name, editable in the dialog before deploying; collisions get
+   `-2`, `-3`… Reserved: `www`, `api`, `deploy`, `admin`.
+3. **Runtimes**: Node + Python in the image (`gg` at `/opt/gg`). Others come by extending the
+   image; `languages.ts` is already per-language.
+4. **Releases kept**: 5 per app, newest first.

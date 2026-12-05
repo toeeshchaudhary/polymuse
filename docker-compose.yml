@@ -11,3 +11,16 @@ services:
     build: { context: ., dockerfile: infrastructure/docker/node-gateway.Dockerfile }
     environment: [GC_PROJECT_KEY]
     ports: ["127.0.0.1:8002:80", "127.0.0.1:8102:81"]
+
+  # One deploy target for Polymuse apps. `docker compose up -d deploy`
+  # then http://localhost:8787 (dashboard) and http://<slug>.localhost:8787 (apps).
+  # The token is printed on first boot and saved to ./deploy-data/token.
+  deploy:
+    build: { context: ., dockerfile: services/deploy-server/Dockerfile }
+    environment:
+      - POLYMUSE_DEPLOY_TOKEN=${POLYMUSE_DEPLOY_TOKEN:-}
+      - PUBLIC_DOMAIN=${PUBLIC_DOMAIN:-}
+      - PUBLIC_SCHEME=${PUBLIC_SCHEME:-https}
+    ports: ["8787:8787"]
+    volumes: ["./deploy-data:/data"]
+    restart: unless-stopped

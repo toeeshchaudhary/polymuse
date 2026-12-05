@@ -1,10 +1,15 @@
-import { Plus, Workflow } from "lucide-react";
+import { useEffect, useState } from "react";
+import { desktop } from "../../lib/desktop";
+import { ChevronDown, ChevronRight, ExternalLink, Plus, Rocket, Workflow } from "lucide-react";
 import { newWorkflowFile, openWorkflowFile } from "../../lib/project-actions";
 import { cx } from "../../lib/ui";
 import { useEditor } from "../../stores/editor";
 import { useProject } from "../../stores/project";
 import { useWorkspace } from "../../stores/workspace";
 import { SideHeader, SideIconButton } from "./SideHeader";
+import { useDeploy } from "../../stores/deploy";
+import { useRuntime } from "../../stores/runtime";
+import { cx as clsx } from "../../lib/ui";
 
 export function WorkflowsView() {
   const tree = useProject((s) => s.tree);
@@ -34,15 +39,77 @@ export function WorkflowsView() {
           </li>
         ))}
       </ul>
-      <div className="px-3 pb-3">
+      <div className="px-3 pb-2">
         <button
           className="flex h-[26px] w-full items-center justify-center gap-1.5 rounded-sm bg-input text-[13px] text-text hover:bg-border-strong"
           onClick={() => void newWorkflowFile()}
         >
           <Plus size={14} strokeWidth={1.75} /> New workflow
         </button>
-        <p className="mt-2 text-[12px] leading-[1.45] text-muted">Workflows are JSON files in this project&apos;s workflows/ folder. Commit them with your code.</p>
       </div>
+      <Deployments />
+    </div>
+  );
+}
+
+/** Everything this deploy server is running: what is live, where, and how to stop it. */
+function Deployments() {
+  const deployments = useDeploy((s) => s.deployments);
+  const refresh = useDeploy((s) => s.refresh);
+  const open = useDeploy((s) => s.open);
+  const act = useDeploy((s) => s.act);
+  const remove = useDeploy((s) => s.remove);
+  const notify = useRuntime((s) => s.notify);
+  const [openSection, setOpenSection] = useState(false);
+
+  useEffect(() => {
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="mt-1 shrink-0 border-t border-border pt-1.5">
+      <button className="flex h-[24px] w-full items-center gap-1 px-3 text-[12px] text-muted hover:text-bright" onClick={() => setOpenSection(!openSection)} aria-expanded={openSection}>
+        {openSection ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        <Rocket size={12} strokeWidth={1.9} />
+        <span className="flex-1 text-left">Deployments</span>
+        <span className="tabular">{deployments.length}</span>
+      </button>
+      {openSection && (
+        <ul className="max-h-[240px] overflow-y-auto pb-2">
+          {deployments.length === 0 && <li className="px-4 py-1.5 text-[12px] leading-[1.45] text-muted">Nothing deployed yet. Open an app or a workflow and press Deploy.</li>}
+          {deployments.map((d) => (
+            <li key={d.slug} className="group flex items-center gap-1.5 px-3 py-1">
+              <span
+                className={clsx("h-[6px] w-[6px] shrink-0 rounded-full", d.status === "live" ? "bg-success" : d.status === "failed" ? "bg-error" : d.status === "building" ? "bg-warn" : "bg-faint")}
+                title={d.status}
+              />
+              <button className="min-w-0 flex-1 truncate text-left text-[12.5px] text-text hover:text-bright" onClick={() => void open({ kind: d.target.kind, name: d.target.name })} title={d.url}>
+                {d.slug}
+              </button>
+              <button className="hidden shrink-0 text-muted hover:text-bright group-hover:block" onClick={() => void desktop?.deploy.open(d.slug)} title="Open in your browser" aria-label={`Open ${d.slug}`}>
+                <ExternalLink size={12} />
+              </button>
+              <button
+                className="hidden shrink-0 text-[11px] text-muted hover:text-bright group-hover:block"
+                onClick={() => void act(d.slug, d.status === "live" ? "stop" : "restart")}
+                title={d.status === "live" ? "Stop it" : "Start it again"}
+              >
+                {d.status === "live" ? "Stop" : "Start"}
+              </button>
+              <button
+                className="hidden shrink-0 text-[11px] text-muted hover:text-error group-hover:block"
+                onClick={() => {
+                  if (confirm(`Remove ${d.slug}? Its URL stops working.`)) void remove(d.slug).then(() => notify(`Removed ${d.slug}.`, "success"));
+                }}
+                title="Remove the deployment"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

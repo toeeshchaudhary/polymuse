@@ -118,7 +118,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 
-const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
+// DATA_DIR lets a deploy keep the database outside the release folder.
+const dataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
 mkdirSync(dataDir, { recursive: true });
 
 export const db = new DatabaseSync(path.join(dataDir, "app.db"));

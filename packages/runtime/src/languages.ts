@@ -44,9 +44,10 @@ export interface LanguageSpec {
  * explicitly so its own resolver never has to look inside the asar.
  */
 function pinEsbuildBinary() {
-  if (process.env.ESBUILD_BINARY_PATH || !process.resourcesPath) return;
+  const resources = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+  if (process.env.ESBUILD_BINARY_PATH || !resources) return;
   const bin = path.join(
-    process.resourcesPath,
+    resources,
     "app.asar.unpacked",
     "node_modules",
     "@esbuild",

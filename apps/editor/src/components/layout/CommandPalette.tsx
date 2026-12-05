@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { desktop, isDesktop } from "../../lib/desktop";
 import { toggleDiscord } from "../../lib/presence";
 import { runApp } from "../../stores/apps";
+import { useDeploy } from "../../stores/deploy";
 import { functions } from "../../lib/runtime";
 import { autoLayout } from "../../lib/layout";
 import { closeProject, installGg, newWorkflowFile, openProjectDialog } from "../../lib/project-actions";
@@ -53,6 +54,8 @@ export function CommandPalette() {
       ? [
           { id: "new-module", label: "New module…", hint: "Ctrl+Shift+N", run: () => useUi.getState().setNewModuleDialog(true) },
           { id: "new-app", label: "New full-stack app…", run: () => useUi.getState().setNewAppDialog(true) },
+          { id: "deploy", label: "Deploy…", run: () => void useDeploy.getState().open() },
+          { id: "deploy-settings", label: "Deploy: server settings…", run: () => useDeploy.getState().setSettingsOpen(true) },
           ...appNames.map((a) => ({ id: `run-app-${a}`, label: `Run app: ${a}`, run: () => report(runApp(a)) })),
           { id: "open-folder", label: "Open folder…", run: () => report(openProjectDialog()) },
           { id: "new-workflow", label: "New workflow", run: () => report(newWorkflowFile()) },

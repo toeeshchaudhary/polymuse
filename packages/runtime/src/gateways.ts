@@ -10,8 +10,11 @@ import { EventEmitter } from "node:events";
 import net from "node:net";
 import type { GatewayLogLine, GatewayState, ModuleManifest } from "@polymuse/ide-protocol";
 import { LANGUAGES, refreshPath } from "./languages";
-import { locateGg } from "./gg";
-import type { Project } from "./project";
+import type { GgInfo } from "@polymuse/ide-protocol";
+import type { ProjectLike } from "./project-like";
+
+/** How to find `gg`. The desktop reads settings; the deploy server looks on PATH. */
+export type GgLocator = () => Promise<GgInfo>;
 
 const READY_TIMEOUT_MS = 240_000;
 const LOG_LIMIT = 3000;
@@ -51,7 +54,10 @@ export class GatewayManager extends EventEmitter {
   private gateways = new Map<string, Gateway>();
   private usedPorts = new Set<number>();
 
-  constructor(private project: Project) {
+  constructor(
+    private project: ProjectLike,
+    private findGg: GgLocator
+  ) {
     super();
     project.on("change", (paths: string[]) => this.onFilesChanged(paths));
     project.on("manifest", () => this.syncModules());
@@ -79,7 +85,7 @@ export class GatewayManager extends EventEmitter {
     const lang = LANGUAGES[m.language];
     const dir = this.project.moduleDir(m);
 
-    const gg = await locateGg();
+    const gg = await this.findGg();
     if (!gg.path) {
       return this.fail(gw, "Graftcode Gateway (gg) is not installed. Install it from the Services panel, or set its path.");
     }

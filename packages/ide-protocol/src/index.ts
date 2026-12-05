@@ -110,6 +110,139 @@ export interface NewModuleRequest {
   language: ModuleLanguage;
 }
 
+/* ---------- Deploy (self-hosted polymuse-deploy server) ---------- */
+
+export type DeployTargetKind = "app" | "workflow";
+
+export interface DeployTarget {
+  kind: DeployTargetKind;
+  /** App folder name (apps/<name>) or workflow name. */
+  name: string;
+}
+
+export type DeploymentStatus = "queued" | "building" | "starting" | "live" | "stopped" | "failed";
+
+export type DeployPhase =
+  | "packing"
+  | "uploading"
+  | "queued"
+  | "building"
+  | "packaging"
+  | "starting"
+  | "routing"
+  | "verifying"
+  | "live"
+  | "failed"
+  | "stopped";
+
+/** A stable, translatable failure. The server always sends one of these codes. */
+export type DeployErrorCode =
+  | "unreachable"
+  | "unauthorized"
+  | "not_found"
+  | "bundle_invalid"
+  | "bundle_too_large"
+  | "npm_install_failed"
+  | "module_build_failed"
+  | "app_build_failed"
+  | "tsc_error"
+  | "runtime_missing"
+  | "app_start_failed"
+  | "health_timeout"
+  | "internal";
+
+export interface DeployError {
+  code: DeployErrorCode;
+  message: string;
+  /** Project-relative file, when a compiler pointed at one. */
+  file?: string;
+  line?: number;
+  /** Last lines of build output, for "Details". */
+  log?: string;
+}
+
+export interface DeployEvent {
+  slug: string;
+  phase: DeployPhase;
+  message: string;
+  /** 0–100 when the phase can measure itself, omitted otherwise. */
+  progress?: number;
+  error?: DeployError;
+}
+
+export interface ReleaseInfo {
+  hash: string;
+  createdAt: string;
+  bytes: number;
+}
+
+export interface Deployment {
+  slug: string;
+  target: DeployTarget;
+  status: DeploymentStatus;
+  phase: DeployPhase;
+  /** The public URL, e.g. http://invoice.localhost:8787 */
+  url: string;
+  hash: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Last 5 releases, newest first. */
+  releases: ReleaseInfo[];
+  error?: DeployError;
+  /** False while the build is still going. */
+  ready: boolean;
+}
+
+export interface ServerInfo {
+  ok: boolean;
+  version: string;
+  /** e.g. "toeesh.gay", or empty for *.localhost URLs. */
+  domain: string;
+  scheme: string;
+  apps: number;
+  /** Toolchains found in the container: python, nodejs, jvm, … */
+  runtimes: string[];
+}
+
+/** One buildable target found in a project. */
+export interface TargetCandidate {
+  kind: DeployTargetKind;
+  name: string;
+  /** Extra detail for a picker, e.g. "React + Express". */
+  detail?: string;
+}
+
+/** Settings as the renderer sees them: the token itself never crosses the IPC boundary. */
+export interface DeploySettings {
+  url: string;
+  hasToken: boolean;
+  /** Last four characters of the saved token, for a "which token is this" hint. */
+  tokenHint?: string;
+}
+
+export interface DeploySettingsPatch {
+  url?: string;
+  /** Empty string clears the saved token. */
+  token?: string;
+}
+
+export interface DeployRequest {
+  target: DeployTarget;
+  /** Override the subdomain (defaults to the target name). */
+  name?: string;
+  env?: Record<string, string>;
+  /** Rebuild even when this exact source is already deployed. */
+  force?: boolean;
+}
+
+export interface DeployTestResult {
+  ok: boolean;
+  version?: string;
+  url?: string;
+  apps?: number;
+  error?: string;
+}
+
 
 /* ---------- Muse (built-in coding agent) ---------- */
 
@@ -554,6 +687,28 @@ export interface PolymuseDesktopApi {
     onWorkflowLog(cb: (e: { at: string; level: "debug" | "info" | "success" | "warn" | "error"; message: string; runId: string; nodeId?: string; language?: string }) => void): () => void;
   };
 
+
+  /** Deploy to the self-hosted `polymuse-deploy` server. */
+  deploy: {
+    settings(): Promise<DeploySettings>;
+    saveSettings(patch: DeploySettingsPatch): Promise<DeploySettings>;
+    /** Checks the saved server URL and token. Never throws. */
+    test(): Promise<DeployTestResult>;
+    /** Apps and workflows that can be deployed from the open project. */
+    targets(): Promise<TargetCandidate[]>;
+    /** Packs and uploads, then follows the build. Resolves when it is live, failed, or (wait=false) accepted. */
+    start(req: DeployRequest, wait?: boolean): Promise<Deployment>;
+    list(): Promise<Deployment[]>;
+    get(slug: string): Promise<Deployment>;
+    stop(slug: string): Promise<Deployment>;
+    restart(slug: string): Promise<Deployment>;
+    rollback(slug: string): Promise<Deployment>;
+    remove(slug: string, data?: boolean): Promise<void>;
+    logs(slug: string): Promise<string>;
+    open(slug: string): Promise<void>;
+    onEvent(cb: (e: DeployEvent) => void): () => void;
+  };
+
   app: {
     version(): Promise<string>;
     openExternal(url: string): Promise<void>;
@@ -643,6 +798,20 @@ export const IPC = {
   appsCreate: "apps:create",
   appsState: "apps:state",
   appsLog: "apps:log",
+  deploySettings: "deploy:settings",
+  deploySaveSettings: "deploy:saveSettings",
+  deployTest: "deploy:test",
+  deployTargets: "deploy:targets",
+  deployStart: "deploy:start",
+  deployList: "deploy:list",
+  deployGet: "deploy:get",
+  deployStop: "deploy:stop",
+  deployRestart: "deploy:restart",
+  deployRollback: "deploy:rollback",
+  deployRemove: "deploy:remove",
+  deployLogs: "deploy:logs",
+  deployOpen: "deploy:open",
+  deployEvent: "deploy:event",
   workflowApiLog: "workflowApi:log",
   extSearch: "ext:search",
   extDetails: "ext:details",

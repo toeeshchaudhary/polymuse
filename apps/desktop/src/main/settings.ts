@@ -8,9 +8,17 @@ export interface Settings {
   lastProject: string | null;
   recentProjects: string[];
   discord: { enabled: boolean; showNames: boolean };
+  /** Self-hosted deploy server. The token stays in the main process. */
+  deploy: { url: string; token: string };
 }
 
-const DEFAULTS: Settings = { ggPath: null, lastProject: null, recentProjects: [], discord: { enabled: true, showNames: false } };
+const DEFAULTS: Settings = {
+  ggPath: null,
+  lastProject: null,
+  recentProjects: [],
+  discord: { enabled: true, showNames: false },
+  deploy: { url: "", token: "" }
+};
 
 function file() {
   return path.join(app.getPath("userData"), "settings.json");
@@ -22,7 +30,12 @@ export function getSettings(): Settings {
   if (cache) return cache;
   try {
     const saved = JSON.parse(readFileSync(file(), "utf8")) as Partial<Settings>;
-    cache = { ...DEFAULTS, ...saved, discord: { ...DEFAULTS.discord, ...saved.discord } };
+    cache = {
+      ...DEFAULTS,
+      ...saved,
+      discord: { ...DEFAULTS.discord, ...saved.discord },
+      deploy: { ...DEFAULTS.deploy, ...saved.deploy }
+    };
   } catch {
     cache = { ...DEFAULTS };
   }
@@ -34,7 +47,7 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   cache = next;
   const f = file();
   if (!existsSync(path.dirname(f))) mkdirSync(path.dirname(f), { recursive: true });
-  writeFileSync(f, JSON.stringify(next, null, 2));
+  writeFileSync(f, JSON.stringify(next, null, 2), { mode: 0o600 });
   return next;
 }
 

@@ -1,4 +1,4 @@
-import { AlertTriangle, CircleCheck, CircleX, Loader2, Plug, Server, Unplug, XCircle } from "lucide-react";
+import { AlertTriangle, CircleCheck, CircleX, Loader2, Plug, Rocket, Server, Unplug, XCircle } from "lucide-react";
 import { host } from "../../lib/runtime";
 import { isDesktop } from "../../lib/desktop";
 import { cx } from "../../lib/ui";
@@ -8,6 +8,7 @@ import { useRuntime } from "../../stores/runtime";
 import { useUi } from "../../stores/ui";
 import { useWorkspace } from "../../stores/workspace";
 import { useProblems } from "../console/ProblemsPanel";
+import { useDeploy } from "../../stores/deploy";
 import { languageFor } from "../../lib/monaco-models";
 
 const I = { size: 13, strokeWidth: 1.75 };
@@ -26,6 +27,10 @@ export function StatusBar() {
   const errors = report.problems.filter((p) => p.severity === "error").length;
   const warnings = report.problems.filter((p) => p.severity === "warning").length;
   const hostState = useRuntime((s) => s.hostState);
+  const deployments = useDeploy((s) => s.deployments);
+  const deployBusy = useDeploy((s) => s.busy);
+  const openDeploy = useDeploy((s) => s.open);
+  const deployed = deployments.filter((d) => d.status === "live");
 
   const list = Object.values(gateways);
   const up = list.filter((g) => g.status === "running").length;
@@ -54,6 +59,13 @@ export function StatusBar() {
         {hostState === "open" ? <Plug {...I} /> : <Unplug {...I} className="text-warn" />}
         {hostState === "open" ? "Host" : hostState === "connecting" ? "Host connecting…" : "Host offline"}
       </span>
+
+      {isDesktop && project && (deployed.length > 0 || deployBusy) && (
+        <button className={item} onClick={() => void openDeploy()} title={deployBusy ? "Deploying" : `${deployed.length} live deployment${deployed.length === 1 ? "" : "s"}`}>
+          {deployBusy ? <Loader2 {...I} className="animate-spin" /> : <Rocket {...I} className="text-success" />}
+          <span className="tabular">{deployBusy ? "Deploying…" : `${deployed.length} live`}</span>
+        </button>
+      )}
 
       <div className="flex-1" />
 

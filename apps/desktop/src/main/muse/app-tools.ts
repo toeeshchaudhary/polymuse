@@ -4,9 +4,9 @@
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { answers, spawnNpm, type AppProcesses } from "../apps";
+import { answers, spawnNpm, type AppProcesses } from "@polymuse/runtime";
 import type { PageReport } from "../page-check";
-import type { WorkflowContract } from "../workflow-api";
+import type { WorkflowContract } from "@polymuse/runtime";
 import type { ToolSpec } from "./model";
 import { appTemplate } from "./app-template";
 
@@ -23,6 +23,8 @@ export interface AppToolContext {
   apps(): AppProcesses | null;
   checkPage(url: string, opts?: { script?: string }): Promise<PageReport>;
   workflowContracts(): WorkflowContract[];
+  deployReady(): { configured: boolean; url: string };
+  deploy(req: { target: { kind: "app" | "workflow"; name: string }; name?: string; env?: Record<string, string>; force?: boolean }): Promise<{ slug: string; url: string; status: string; error?: { message: string } }>;
   autonomy(): "ask" | "auto";
   approve(message: string): Promise<boolean>;
   snapshot: { record(abs: string): void };
@@ -271,6 +273,33 @@ export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Pro
           `${c.name}: ${c.description}\n  POST /api/workflows/${c.name}  { "inputs": { ${c.inputs.map((i) => `"${i.id}": <${i.type}>`).join(", ")} } }\n  → outputs: { ${c.outputs.map((o) => `"${o.id}": <${o.type}, ${o.label}>`).join(", ")} }`
       );
       return { ok: true, title: `${list.length} workflow endpoint${list.length === 1 ? "" : "s"}`, content: lines.join("\n\n"), detail: lines.join("\n\n") };
+    }
+  },
+  {
+    spec: fn(
+      "deploy",
+      "Put an app or workflow online at a public URL. Deploys the project to the user's own deploy server and waits for the build. Call it after check_page shows the app works. Use target_type 'app' or 'workflow' and the name.",
+      { target_type: str("app or workflow"), target_name: str("App folder name or workflow name"), name: str("Optional subdomain (defaults to the name)") },
+      ["target_type", "target_name"]
+    ),
+    async run(a, ctx) {
+      const ready = ctx.deployReady();
+      if (!ready.configured) {
+        return {
+          ok: false,
+          title: "Deploy needs a server",
+          content: "No deploy server is configured. Ask the user to open Settings → Deploy and paste the server URL and token (run `docker compose up -d deploy` to start one; it prints a token on first boot)."
+        };
+      }
+      const kind = String(a.target_type) === "workflow" ? "workflow" : "app";
+      if (ctx.autonomy() === "ask" && !(await ctx.approve(`Deploy ${kind} ${a.target_name} to ${ready.url}?`))) throw new Error("The user declined.");
+      const d = await ctx.deploy({ target: { kind, name: String(a.target_name) }, ...(a.name ? { name: String(a.name) } : {}) });
+      const ok = d.status === "live";
+      return {
+        ok,
+        title: ok ? `Deployed at ${d.url}` : `Deploy failed${d.error ? `: ${d.error.message}` : ""}`,
+        content: ok ? `Live at ${d.url}` : `Status: ${d.status}${d.error ? `\n${d.error.message}` : ""}`
+      };
     }
   },
   {

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, ExternalLink, Play, RotateCw, ScrollText, Square } from "lucide-react";
+import { Download, ExternalLink, Play, Rocket, RotateCw, ScrollText, Square } from "lucide-react";
 import { desktop } from "../../lib/desktop";
 import { cx } from "../../lib/ui";
 import { runApp, useApps } from "../../stores/apps";
+import { useDeploy } from "../../stores/deploy";
 import { useRuntime } from "../../stores/runtime";
 import { StateGlyph } from "../sidebar/StateGlyph";
 
@@ -18,6 +19,7 @@ export function AppPreview({ app }: { app: string }) {
   const logs = useApps((s) => s.logs[app]);
   const base = useApps((s) => s.urls[app]) ?? proc?.url ?? null;
   const notify = useRuntime((s) => s.notify);
+  const openDeploy = useDeploy((s) => s.open);
   const [path, setPath] = useState("/");
   const [frameKey, setFrameKey] = useState(0);
   const [logOpen, setLogOpen] = useState(false);
@@ -141,6 +143,9 @@ export function AppPreview({ app }: { app: string }) {
             <Play {...I} /> Run
           </button>
         )}
+        <button className={btn} onClick={() => void openDeploy({ kind: "app", name: app })} title="Put this app online">
+          <Rocket {...I} /> Deploy
+        </button>
         <button className={cx(btn, logOpen && "bg-hover text-bright")} onClick={() => setLogOpen(!logOpen)} aria-pressed={logOpen} title="Dev server log">
           <ScrollText {...I} /> Log
         </button>

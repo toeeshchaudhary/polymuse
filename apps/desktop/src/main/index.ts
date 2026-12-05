@@ -10,18 +10,30 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { IPC, type MuseModelQuery, type ProjectInfo } from "@polymuse/ide-protocol";
+import { IPC, type DeployRequest, type MuseModelQuery, type ProjectInfo } from "@polymuse/ide-protocol";
 import { startHost, type RunningHost } from "@polymuse/execution-host/src/host";
 import { Project, copySample } from "./project";
-import { GatewayManager } from "./gateways";
+import { AppProcesses, GatewayManager, WorkflowApi, languageInfo } from "@polymuse/runtime";
 import { installGg, locateGg, setGgPath } from "./gg";
-import { languageInfo } from "./languages";
 import { Terminals } from "./pty";
 import { getSettings, rememberProject, updateSettings } from "./settings";
+import {
+  deployGet,
+  deployList,
+  deployLogs,
+  deployMessage,
+  deployRemove,
+  deployRestart,
+  deployRollback,
+  deploySettingsView,
+  deployStop,
+  deployTargets,
+  saveDeploySettings,
+  startDeploy,
+  testDeploy
+} from "./deploy";
 import { DiscordPresence } from "./discord";
-import { AppProcesses } from "./apps";
 import { checkPage } from "./page-check";
-import { WorkflowApi } from "./workflow-api";
 import { appTemplate } from "./muse/app-template";
 import { ExtensionManager } from "./extensions/manager";
 import { fetchDetails, fetchIcon, searchExtensions } from "./extensions/registry";
@@ -86,7 +98,7 @@ async function openProject(root: string): Promise<ProjectInfo> {
   project?.close();
   project = next;
   rememberProject(next.root);
-  gateways = new GatewayManager(next);
+  gateways = new GatewayManager(next, () => locateGg());
   gateways.on("state", (s) => send(IPC.gwState, s));
   gateways.on("log", (l) => send(IPC.gwLog, l));
   next.on("change", (paths: string[]) => send(IPC.fsChange, { kind: "changed", paths }));
@@ -132,6 +144,14 @@ const muse = new MuseService({
   apps: () => apps,
   checkPage: (url, opts) => checkPage(url, opts),
   workflowContracts: () => workflowApi.contracts(),
+  deployReady: () => {
+    const s = deploySettingsView();
+    return { configured: Boolean(s.url && s.hasToken), url: s.url };
+  },
+  deploy: (req) => {
+    const p = requireProject();
+    return startDeploy(p.root, req, true, (e) => send(IPC.deployEvent, e));
+  },
   emitItem: (item) => send(IPC.museItem, item),
   emitBusy: (busy) => {
     send(IPC.museBusy, busy);
@@ -176,6 +196,32 @@ function registerIpc() {
   });
   handle(IPC.appsInstall, (name: string) => needApps().install(String(name)));
   handle(IPC.appsLogs, (name: string) => apps?.logs(String(name), 2000) ?? []);
+  // Deploy
+  handle(IPC.deploySettings, () => deploySettingsView());
+  handle(IPC.deploySaveSettings, (patch: { url?: string; token?: string }) => saveDeploySettings(patch));
+  handle(IPC.deployTest, () => testDeploy());
+  handle(IPC.deployTargets, () => (project ? deployTargets(project.root) : []));
+  const deployOr = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (e) {
+      throw new Error(deployMessage(e));
+    }
+  };
+  handle(IPC.deployStart, (req: DeployRequest, wait?: boolean) =>
+    deployOr(() => startDeploy(requireProject().root, req, Boolean(wait), (e) => send(IPC.deployEvent, e)))
+  );
+  handle(IPC.deployList, () => deployOr(deployList));
+  handle(IPC.deployGet, (slug: string) => deployOr(() => deployGet(String(slug))));
+  handle(IPC.deployStop, (slug: string) => deployOr(() => deployStop(String(slug))));
+  handle(IPC.deployRestart, (slug: string) => deployOr(() => deployRestart(String(slug))));
+  handle(IPC.deployRollback, (slug: string) => deployOr(() => deployRollback(String(slug))));
+  handle(IPC.deployRemove, (slug: string, data?: boolean) => deployOr(() => deployRemove(String(slug), Boolean(data))));
+  handle(IPC.deployLogs, (slug: string) => deployOr(() => deployLogs(String(slug))));
+  handle(IPC.deployOpen, async (slug: string) => {
+    const a = await deployOr(() => deployGet(String(slug)));
+    return shell.openExternal(a.url);
+  });
   handle(IPC.appSetDiscord, (patch: { enabled?: boolean; showNames?: boolean }) => {
     const cur = getSettings().discord;
     updateSettings({

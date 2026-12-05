@@ -159,14 +159,14 @@ export class AppProcesses extends EventEmitter {
    * Run `npm run <script>` in apps/<name> with PORT set to a free port. Resolves once the
    * server answers HTTP, the process exits, or `waitMs` passes.
    */
-  async start(name: string, script = "dev", waitMs = 60_000): Promise<AppProcState> {
+  async start(name: string, script = "dev", waitMs = 60_000, opts: { port?: number; env?: Record<string, string> } = {}): Promise<AppProcState> {
     const dir = this.dir(name);
     const scripts = this.scripts(name);
     if (!scripts[script]) throw new Error(`apps/${name}/package.json has no "${script}" script. It has: ${Object.keys(scripts).join(", ") || "none"}.`);
     if (!existsSync(path.join(dir, "node_modules"))) throw new Error(`apps/${name} has no node_modules yet. Install its packages first.`);
     this.stop(name);
     const taken = new Set([...this.procs.values()].filter((x) => x.child && x.child.exitCode === null).map((x) => x.state.port));
-    const port = await freePort(5173, taken);
+    const port = opts.port ?? (await freePort(5173, taken));
     const p: Proc = {
       state: { app: name, script, status: "starting", port, url: null, pid: null, exitCode: null, startedAt: Date.now() },
       child: null,
@@ -179,6 +179,7 @@ export class AppProcesses extends EventEmitter {
       env: {
         ...process.env,
         ...this.extraEnv(),
+        ...opts.env,
         PORT: String(port),
         BROWSER: "none",
         FORCE_COLOR: "0",
@@ -217,7 +218,7 @@ export class AppProcesses extends EventEmitter {
   }
 
   /** `npm install` in the app, its output streamed into the app's log. Resolves with the exit code. */
-  install(name: string): Promise<number> {
+  install(name: string, env: Record<string, string> = {}): Promise<number> {
     const dir = this.dir(name);
     this.scripts(name);
     const p: Proc = this.procs.get(name) ?? {
@@ -230,7 +231,7 @@ export class AppProcesses extends EventEmitter {
     p.lines.push("$ npm install");
     this.emit("log", { app: name, lines: ["$ npm install"] });
     return new Promise((resolve) => {
-      const child = spawnNpm(["install", "--no-audit", "--no-fund"], { cwd: dir, env: { ...process.env, FORCE_COLOR: "0" } });
+      const child = spawnNpm(["install", "--no-audit", "--no-fund"], { cwd: dir, env: { ...process.env, ...env, FORCE_COLOR: "0" } });
       child.stdout?.setEncoding("utf8").on("data", (d: string) => this.push(p, d));
       child.stderr?.setEncoding("utf8").on("data", (d: string) => this.push(p, d));
       child.on("error", (e) => this.push(p, `\n${e.message}\n`));
@@ -253,4 +254,40 @@ export class AppProcesses extends EventEmitter {
   stopAll() {
     for (const name of this.procs.keys()) this.stop(name);
   }
+}
+
+/**
+ * Run one package script to completion, streaming its output. Used for builds where nobody
+ * wants a dev server: `npm run build`, a migration, a type check.
+ */
+export function runScript(
+  cwd: string,
+  script: string,
+  opts: { env?: Record<string, string>; onLine?: (line: string) => void; timeoutMs?: number } = {}
+): Promise<{ code: number; lines: string[] }> {
+  const lines: string[] = [];
+  return new Promise((resolve) => {
+    const child = spawnNpm(["run", script], { cwd, env: { ...process.env, ...opts.env, FORCE_COLOR: "0", NO_COLOR: "1" } });
+    const push = (chunk: string) => {
+      for (const line of chunk.replace(ANSI, "").replace(/\r\n?/g, "\n").split("\n")) {
+        if (!line.trim()) continue;
+        lines.push(line);
+        if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
+        opts.onLine?.(line);
+      }
+    };
+    child.stdout?.setEncoding("utf8").on("data", push);
+    child.stderr?.setEncoding("utf8").on("data", push);
+    const timer = opts.timeoutMs
+      ? setTimeout(() => {
+          push(`\n[took longer than ${Math.round(opts.timeoutMs! / 1000)}s; stopping it]\n`);
+          killTree(child);
+        }, opts.timeoutMs)
+      : null;
+    child.on("error", (e) => push(`\n${e.message}\n`));
+    child.on("close", (code) => {
+      if (timer) clearTimeout(timer);
+      resolve({ code: code ?? 1, lines });
+    });
+  });
 }

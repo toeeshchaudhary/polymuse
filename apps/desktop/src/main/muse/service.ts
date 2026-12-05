@@ -22,6 +22,8 @@ export interface MuseHost {
   apps: ToolContext["apps"];
   checkPage: ToolContext["checkPage"];
   workflowContracts: ToolContext["workflowContracts"];
+  deployReady: ToolContext["deployReady"];
+  deploy: ToolContext["deploy"];
   emitItem(item: MuseItem): void;
   emitBusy(busy: boolean): void;
   emitOpen(target: MuseOpenTarget): void;
@@ -279,6 +281,8 @@ export class MuseService {
       apps: this.host.apps,
       checkPage: this.host.checkPage,
       workflowContracts: this.host.workflowContracts,
+      deployReady: this.host.deployReady,
+      deploy: this.host.deploy,
       open: (target) => this.host.emitOpen(target),
       autonomy,
       snapshot,

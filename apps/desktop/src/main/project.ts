@@ -9,7 +9,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { EventEmitter } from "node:events";
 import type { FileNode, ModuleManifest, NewModuleRequest, ProjectInfo, ProjectManifest } from "@polymuse/ide-protocol";
-import { LANGUAGES } from "./languages";
+import { LANGUAGES } from "@polymuse/runtime";
 
 export const MANIFEST = "polymuse.json";
 /** Folders the explorer and watcher skip. */

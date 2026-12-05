@@ -14,7 +14,7 @@ import type { ExecutionEvent, WorkflowDocument } from "@polymuse/core";
 import { parseWorkflowDocument } from "@polymuse/core";
 import { runHeadless } from "@polymuse/execution-host/src/runtime";
 import type { GatewayManager } from "./gateways";
-import type { Project } from "./project";
+import type { ProjectLike } from "./project-like";
 
 const NATIVE = "polymuse.native::";
 const INPUT_TYPE: Record<string, string> = {
@@ -72,7 +72,7 @@ export class WorkflowApi {
 
   constructor(
     private deps: {
-      project(): Project | null;
+      project(): ProjectLike | null;
       gateways(): GatewayManager | null;
       /** Each run's log lines, for the IDE's run trace. */
       onEvent?(e: ExecutionEvent, workflow: string): void;
@@ -97,7 +97,7 @@ export class WorkflowApi {
     return this.url ? { POLYMUSE_API: this.url, POLYMUSE_TOKEN: this.token } : {};
   }
 
-  private project(): Project {
+  private project(): ProjectLike {
     const p = this.deps.project();
     if (!p) throw new HttpError(503, "No project is open in Polymuse.");
     return p;

@@ -5,14 +5,14 @@
 import { exec } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
-import type { GatewayState, ModuleLanguage, MuseCall, ProjectInfo } from "@polymuse/ide-protocol";
+import type { DeployRequest, Deployment, GatewayState, ModuleLanguage, MuseCall, ProjectInfo } from "@polymuse/ide-protocol";
 import { McpConnection, encodeToolArguments, normalizeToolResult, toolToFunction } from "@polymuse/integrations";
-import type { GatewayManager } from "../gateways";
-import type { AppProcesses } from "../apps";
+import type { GatewayManager } from "@polymuse/runtime";
+import type { AppProcesses } from "@polymuse/runtime";
 import type { PageReport } from "../page-check";
-import type { WorkflowContract } from "../workflow-api";
+import type { WorkflowContract } from "@polymuse/runtime";
 import { APP_TOOLS } from "./app-tools";
-import { LANGUAGES, languageInfo } from "../languages";
+import { LANGUAGES, languageInfo } from "@polymuse/runtime";
 import type { Project } from "../project";
 import type { ToolSpec } from "./model";
 import { parseWorkflowDocument, type WorkflowDocument } from "@polymuse/core";
@@ -45,6 +45,10 @@ export interface ToolContext {
   checkPage(url: string, opts?: { script?: string }): Promise<PageReport>;
   /** Each saved workflow's inputs and outputs, as the workflow API sees them. */
   workflowContracts(): WorkflowContract[];
+  /** True when Settings → Deploy has a server URL and token. */
+  deployReady(): { configured: boolean; url: string };
+  /** Deploy one target to the deploy server; resolves when it is live or failed. */
+  deploy(req: DeployRequest): Promise<Deployment>;
 }
 
 export interface ToolOutcome {

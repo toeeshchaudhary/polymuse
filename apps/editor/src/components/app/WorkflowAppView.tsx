@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Maximize2, Minimize2, Play, Square, Workflow } from "lucide-react";
+import { Maximize2, Minimize2, Play, Rocket, Square, Workflow } from "lucide-react";
 import type { FunctionDefinition } from "@polymuse/core";
 import { functions } from "../../lib/runtime";
 import { cx } from "../../lib/ui";
+import { useDeploy } from "../../stores/deploy";
 import { useRuntime } from "../../stores/runtime";
 import { useUi } from "../../stores/ui";
 import { useWorkspace, type PMNode } from "../../stores/workspace";
@@ -42,6 +43,7 @@ export function WorkflowAppView() {
   const duration = useRuntime((s) => s.lastDurationMs);
   const appView = useUi((s) => s.appView);
   const setAppView = useUi((s) => s.setAppView);
+  const openDeploy = useDeploy((s) => s.open);
 
   const inputs = useMemo(() => pick(nodes, "input", app?.inputs), [nodes, app?.inputs]);
   const outputs = useMemo(() => pick(nodes, "output", app?.outputs), [nodes, app?.outputs]);
@@ -83,6 +85,13 @@ export function WorkflowAppView() {
               title="Back to the blocks on the canvas"
             >
               <Workflow {...I} /> Edit workflow
+            </button>
+            <button
+              className="flex h-[28px] items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-muted hover:bg-hover hover:text-bright"
+              onClick={() => void openDeploy({ kind: "workflow", name })}
+              title="Put this workflow online as a page"
+            >
+              <Rocket {...I} /> Deploy
             </button>
             <button
               className="flex h-[28px] w-[28px] items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-bright"
