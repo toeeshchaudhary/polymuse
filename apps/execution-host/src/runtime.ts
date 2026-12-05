@@ -13,7 +13,8 @@ import {
   McpInvocationAdapter,
   discoverMcpFunctions,
   graftFunctions,
-  nativeFunctions
+  nativeFunctions,
+  type SystemBridge
 } from "@polymuse/integrations";
 import { GraftManager } from "./grafts";
 
@@ -26,6 +27,9 @@ export interface HeadlessOptions {
   /** serviceId → MCP URL overrides */
   endpoints?: Record<string, string>;
   onEvent?: (e: ExecutionEvent) => void;
+  /** Database, network, secrets and nested workflows for the built-in blocks that need them. */
+  system?: SystemBridge;
+  signal?: AbortSignal;
 }
 
 export async function runHeadless(doc: WorkflowDocument, opts: HeadlessOptions): Promise<RunSummary> {
@@ -60,11 +64,12 @@ export async function runHeadless(doc: WorkflowDocument, opts: HeadlessOptions):
     return await executeWorkflow(doc, {
       resolve: (id) => registry.resolve(id),
       adapters: {
-        local: new LocalInvocationAdapter(),
+        local: new LocalInvocationAdapter(opts.system),
         mcp: new McpInvocationAdapter((id) => sessions.get(id)),
         graft: new GraftInvocationAdapter((serviceId, method, args) => grafts.invoke(serviceId, method, args))
       },
-      bus
+      bus,
+      signal: opts.signal
     });
   } finally {
     await Promise.all([...sessions.values()].map((s) => s.close()));

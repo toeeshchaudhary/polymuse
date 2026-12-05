@@ -42,6 +42,10 @@ export const serviceDefinitionSchema = z.object({
 
 export const workflowNodeSchema = z.object({
   id: z.string().min(1),
+  key: z
+    .string()
+    .regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/, "key must start with a letter or _ and use letters, digits, _ or -")
+    .optional(),
   functionId: z.string().min(1),
   functionVersion: z.string().optional(),
   label: z.string().optional(),

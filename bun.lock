@@ -91,6 +91,7 @@
       },
       "dependencies": {
         "@polymuse/deploy-client": "workspace:^",
+        "@polymuse/runtime": "workspace:^",
       },
       "devDependencies": {
         "@types/node": "^26.6.11",

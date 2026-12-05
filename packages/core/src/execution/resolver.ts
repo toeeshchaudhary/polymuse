@@ -36,7 +36,9 @@ export function resolveInputs(
   node: WorkflowNode,
   def: FunctionDefinition,
   edges: WorkflowEdge[],
-  getResult: (nodeId: string) => NodeExecutionResult | undefined
+  getResult: (nodeId: string) => NodeExecutionResult | undefined,
+  /** Treat inputs from skipped branches as missing instead of failing. */
+  acceptsSkipped = false
 ): ResolvedInputs {
   const values: Record<string, WorkflowValue> = {};
   const sources: Record<string, InputSource> = {};
@@ -45,6 +47,7 @@ export function resolveInputs(
     const edge = edges.find((e) => e.targetNodeId === node.id && e.targetParameter === p.name);
     if (edge) {
       const upstream = getResult(edge.sourceNodeId);
+      if (acceptsSkipped && upstream?.status === "skipped") continue;
       if (!upstream || upstream.status !== "success") {
         throw new PolymuseError(
           "UPSTREAM_NOT_READY",

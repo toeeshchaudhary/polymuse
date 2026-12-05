@@ -18,6 +18,8 @@ export interface PMNodeData extends Record<string, unknown> {
   functionId: string;
   functionVersion?: string;
   label?: string;
+  /** Stable name apps and the API use for an input, output or trigger block. */
+  key?: string;
   parameters: Record<string, WorkflowValue>;
   config: WorkflowNode["config"];
 }
@@ -83,6 +85,7 @@ export function toFlowNode(n: WorkflowNode): PMNode {
       functionId: n.functionId,
       functionVersion: n.functionVersion,
       label: n.label,
+      key: n.key,
       parameters: n.parameters,
       config: n.config
     }
@@ -103,6 +106,7 @@ export function toFlowEdge(e: WorkflowEdge): PMEdge {
 export function toWorkflowNodes(nodes: PMNode[]): WorkflowNode[] {
   return nodes.map((n) => ({
     id: n.id,
+    ...(n.data.key ? { key: n.data.key } : {}),
     functionId: n.data.functionId,
     ...(n.data.functionVersion ? { functionVersion: n.data.functionVersion } : {}),
     ...(n.data.label ? { label: n.data.label } : {}),

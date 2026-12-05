@@ -7,7 +7,9 @@ import { desktop } from "../../lib/desktop";
 import { openFileTab } from "../../lib/monaco-models";
 import { cx } from "../../lib/ui";
 import { openWorkflowFile } from "../../lib/project-actions";
-import { formatTokens, museConfigured, useMuse, wireMuse } from "../../stores/muse";
+import { askMuse, formatTokens, museConfigured, useMuse, wireMuse } from "../../stores/muse";
+import { useEditor } from "../../stores/editor";
+import { useWorkspace } from "../../stores/workspace";
 import { useRuntime } from "../../stores/runtime";
 import { useUi } from "../../stores/ui";
 import { SideHeader, SideIconButton } from "../sidebar/SideHeader";
@@ -291,7 +293,7 @@ export function MusePanel({ variant = "side" }: { variant?: "side" | "focus" }) 
     if (!t || busy || !desktop) return;
     setDraft("");
     stick.current = true;
-    void desktop.muse.send(t).catch((e) => notify(e instanceof Error ? e.message : String(e), "error"));
+    void askMuse(t).catch((e) => notify(e instanceof Error ? e.message : String(e), "error"));
   };
 
   return (
@@ -388,6 +390,7 @@ export function MusePanel({ variant = "side" }: { variant?: "side" | "focus" }) 
               send(draft);
             }}
           >
+            <MuseSees />
             <div className="rounded border border-border-strong bg-slate focus-within:border-accent">
               <textarea
                 ref={input}
@@ -442,6 +445,23 @@ export function MusePanel({ variant = "side" }: { variant?: "side" | "focus" }) 
           </form>
         </>
       )}
+    </div>
+  );
+}
+
+/** The context sent with each message: the open workflow and the selected blocks. */
+function MuseSees() {
+  const path = useEditor((s) => s.workflowPath);
+  const selected = useWorkspace((s) => s.nodes.filter((n) => n.selected).length);
+  if (!path) return null;
+  const name = path.replace(/^.*\//, "").replace(/\.polymuse\.json$|\.json$/, "");
+  return (
+    <div className="mb-1.5 flex items-center gap-1 px-0.5 text-[11.5px] text-faint" title="Sent with your message so Muse knows what “this” means">
+      <Eye size={12} strokeWidth={1.75} aria-hidden />
+      <span className="truncate">
+        Muse sees: {name}
+        {selected > 0 && ` · ${selected} selected block${selected === 1 ? "" : "s"}`}
+      </span>
     </div>
   );
 }

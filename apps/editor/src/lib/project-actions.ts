@@ -1,5 +1,6 @@
 import { wirePresence } from "./presence";
 import { wireApps } from "../stores/apps";
+import { loadRuns, wireRuns } from "../stores/runs";
 /**
  * Desktop mode: the open project, its modules' Gateways, and workflow files.
  *
@@ -170,6 +171,7 @@ async function onProjectOpened(p: ProjectInfo) {
   if (!desktop) return;
   useProject.getState().setTree(await desktop.fs.tree());
   await refreshGateways();
+  void loadRuns();
   await openInitialWorkflow(p);
 }
 
@@ -241,6 +243,7 @@ export async function bootstrapDesktop() {
   host.setUrl(await desktop.hostUrl());
   wirePresence();
   wireApps();
+  wireRuns();
 
   desktop.gateways.onState((s) => {
     useProject.getState().setGateway(s);

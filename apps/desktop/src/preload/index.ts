@@ -80,7 +80,7 @@ const api: PolymuseDesktopApi = {
     saveSettings: (patch) => invoke(IPC.museSaveSettings, patch),
     test: () => invoke(IPC.museTest),
     models: (query) => invoke(IPC.museModels, query),
-    send: (text) => invoke(IPC.museSend, text),
+    send: (text, context) => invoke(IPC.museSend, text, context),
     stop: () => ipcRenderer.send(IPC.museStop),
     approve: (id, allow) => ipcRenderer.send(IPC.museApprove, id, allow),
     undoTurn: (turn) => invoke(IPC.museUndo, turn),
@@ -107,6 +107,17 @@ const api: PolymuseDesktopApi = {
     onState: (cb) => on(IPC.appsState, cb),
     onLog: (cb) => on(IPC.appsLog, cb),
     onWorkflowLog: (cb) => on(IPC.workflowApiLog, cb)
+  },
+
+  system: {
+    invoke: (op, args, ctx) => invoke(IPC.systemInvoke, op, args, ctx)
+  },
+
+  workflows: {
+    runs: (workflow) => invoke(IPC.workflowsRuns, workflow),
+    onRun: (cb) => on(IPC.workflowsRun, cb),
+    onWarnings: (cb) => on(IPC.workflowsWarnings, cb),
+    database: () => invoke(IPC.workflowsDatabase)
   },
 
   deploy: {

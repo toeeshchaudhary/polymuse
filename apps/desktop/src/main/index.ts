@@ -10,10 +10,11 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { IPC, type DeployRequest, type MuseModelQuery, type ProjectInfo } from "@polymuse/ide-protocol";
+import { IPC, type DeployRequest, type MuseContext, type MuseModelQuery, type ProjectInfo } from "@polymuse/ide-protocol";
 import { startHost, type RunningHost } from "@polymuse/execution-host/src/host";
 import { Project, copySample } from "./project";
-import { AppProcesses, GatewayManager, WorkflowApi, languageInfo } from "@polymuse/runtime";
+import { AppProcesses, GatewayManager, ProjectRuntime, WorkflowApi, clearServeInfo, languageInfo, writeServeInfo, type ChangeReport } from "@polymuse/runtime";
+import type { SystemOp } from "@polymuse/integrations";
 import { installGg, locateGg, setGgPath } from "./gg";
 import { Terminals } from "./pty";
 import { getSettings, rememberProject, updateSettings } from "./settings";
@@ -73,20 +74,25 @@ function send(channel: string, ...args: unknown[]) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
 }
 
-// Workflows as a back end for full-stack apps (see workflow-api.ts).
-const workflowApi = new WorkflowApi({
-  project: () => project,
-  gateways: () => gateways,
-  onEvent: (e, workflow) => {
-    if (e.type === "log") send(IPC.workflowApiLog, { ...e, message: `[API ${workflow}] ${e.message}` });
-  }
-});
+/**
+ * Workflows outside the canvas for the open project: the database, secrets and HTTP behind
+ * the built-in blocks, HTTP routes, schedules, nested calls and the run history.
+ */
+let runtime: ProjectRuntime | null = null;
+
+// Workflows as a back end for full-stack apps and routes (see workflow-api.ts).
+const workflowApi = new WorkflowApi({ runner: () => runtime?.runner ?? null });
+
+function report(r: ChangeReport) {
+  if (r.warnings.length) send(IPC.workflowsWarnings, r.warnings);
+}
 
 let apps: AppProcesses | null = null;
 let extensions: ExtensionManager | null = null;
 function startApps(root: string) {
   apps?.stopAll();
-  apps = new AppProcesses(root, () => workflowApi.env());
+  // Apps reach workflows through the API and may open the same database the data blocks use.
+  apps = new AppProcesses(root, () => ({ ...workflowApi.env(), ...(runtime ? { POLYMUSE_DB: runtime.system.dbPath } : {}) }));
   apps.on("state", (s) => send(IPC.appsState, s));
   apps.on("log", (l) => send(IPC.appsLog, l));
 }
@@ -101,7 +107,25 @@ async function openProject(root: string): Promise<ProjectInfo> {
   gateways = new GatewayManager(next, () => locateGg());
   gateways.on("state", (s) => send(IPC.gwState, s));
   gateways.on("log", (l) => send(IPC.gwLog, l));
-  next.on("change", (paths: string[]) => send(IPC.fsChange, { kind: "changed", paths }));
+  if (runtime) {
+    clearServeInfo(runtime.root);
+    runtime.close();
+  }
+  runtime = new ProjectRuntime({
+    project: next,
+    gateways: () => gateways,
+    env: () => process.env,
+    onEvent: (e, workflow) => {
+      if (e.type === "log") send(IPC.workflowApiLog, { ...e, message: `[${workflow}] ${e.message}` });
+    },
+    onRun: (record) => send(IPC.workflowsRun, record)
+  });
+  report(runtime.start());
+  if (workflowApi.url) writeServeInfo(next.root, { url: workflowApi.url, token: workflowApi.token, by: "Polymuse desktop" });
+  next.on("change", (paths: string[]) => {
+    send(IPC.fsChange, { kind: "changed", paths });
+    if (runtime) report(runtime.filesChanged(paths));
+  });
   next.on("manifest", () => send(IPC.projectChanged, next.info()));
   send(IPC.projectChanged, next.info());
   discord.projectOpened();
@@ -117,6 +141,11 @@ async function closeProject(): Promise<void> {
   apps?.stopAll();
   apps = null;
   await gateways?.disposeAll();
+  if (runtime) {
+    clearServeInfo(runtime.root);
+    runtime.close();
+    runtime = null;
+  }
   project.close();
   project = null;
   gateways = null;
@@ -144,6 +173,7 @@ const muse = new MuseService({
   apps: () => apps,
   checkPage: (url, opts) => checkPage(url, opts),
   workflowContracts: () => workflowApi.contracts(),
+  runtime: () => runtime,
   deployReady: () => {
     const s = deploySettingsView();
     return { configured: Boolean(s.url && s.hasToken), url: s.url };
@@ -196,6 +226,13 @@ function registerIpc() {
   });
   handle(IPC.appsInstall, (name: string) => needApps().install(String(name)));
   handle(IPC.appsLogs, (name: string) => apps?.logs(String(name), 2000) ?? []);
+  // Built-in blocks the canvas runs that need the database, network, secrets or other workflows.
+  handle(IPC.systemInvoke, (op: string, args: Record<string, unknown>, ctx: { runId: string; nodeId: string }) => {
+    if (!runtime) throw new Error("Open a project first.");
+    return runtime.system.bridge(0).call(String(op) as SystemOp, (args ?? {}) as never, { runId: String(ctx?.runId ?? "-"), nodeId: String(ctx?.nodeId ?? "-") });
+  });
+  handle(IPC.workflowsRuns, (workflow?: string) => runtime?.runner.recentRuns(workflow ? String(workflow) : undefined) ?? []);
+  handle(IPC.workflowsDatabase, () => runtime?.system.describe() ?? []);
   // Deploy
   handle(IPC.deploySettings, () => deploySettingsView());
   handle(IPC.deploySaveSettings, (patch: { url?: string; token?: string }) => saveDeploySettings(patch));
@@ -326,7 +363,7 @@ function registerIpc() {
     const result = await listModels(query.baseUrl, key);
     return { ok: result.models.length > 0, ...result };
   });
-  handle(IPC.museSend, (text: string) => muse.send(text));
+  handle(IPC.museSend, (text: string, context?: MuseContext) => muse.send(text, context));
   handle(IPC.museUndo, (turn: string) => muse.undoTurn(turn));
   handle(IPC.museReset, () => muse.reset());
   handle(IPC.museSessions, () => muse.sessions());
@@ -414,6 +451,7 @@ app.whenReady().then(async () => {
   }
   registerIpc();
   await workflowApi.start();
+  if (runtime) writeServeInfo(runtime.root, { url: workflowApi.url, token: workflowApi.token, by: "Polymuse desktop" });
   discord.refresh();
 
   const last = getSettings().lastProject;
@@ -438,6 +476,10 @@ app.on("before-quit", (e) => {
   terminals.killAll();
   muse.stop();
   apps?.stopAll();
+  if (runtime) {
+    clearServeInfo(runtime.root);
+    runtime.close();
+  }
   workflowApi.close();
   discord.disconnect(true);
   void Promise.all([gateways?.disposeAll(), host?.close()]).finally(() => app.quit());

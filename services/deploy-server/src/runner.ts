@@ -3,11 +3,11 @@
  * app's own process. Everything is loopback inside the container; only the router is
  * reachable from outside.
  */
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import type { GgInfo, ModuleManifest, ProjectManifest } from "@polymuse/ide-protocol";
-import { AppProcesses, GatewayManager, WorkflowApi, type ProjectLike } from "@polymuse/runtime";
+import type { GgInfo, ProjectManifest } from "@polymuse/ide-protocol";
+import { AppProcesses, FolderProject, GatewayManager, ProjectRuntime, WorkflowApi } from "@polymuse/runtime";
 import type { BundleManifest } from "@polymuse/deploy-client";
 import type { AppRecord } from "./state";
 import type { Store } from "./state";
@@ -15,39 +15,11 @@ import { BuildError } from "./errors";
 
 const PORT_FROM = 41000;
 
-/** The subset of `Project` the runtime needs, built from an extracted release. */
-class RuntimeProject implements ProjectLike {
-  constructor(
-    readonly root: string,
-    readonly manifest: ProjectManifest
-  ) {}
-
-  module(name: string) {
-    return this.manifest.modules.find((m) => m.name === name);
-  }
-  moduleDir(m: ModuleManifest) {
-    return this.resolve(m.dir);
-  }
-  moduleFor(rel: string) {
-    return this.manifest.modules.find((m) => rel === m.dir || rel.startsWith(m.dir + "/"));
-  }
-  runDir(name: string) {
-    const d = path.join(this.root, ".polymuse", "run", name);
-    mkdirSync(d, { recursive: true });
-    return d;
-  }
-  resolve(rel: string) {
-    return path.join(this.root, rel);
-  }
-  on() {
-    return this;
-  }
-}
-
 interface Live {
   record: AppRecord;
-  project: RuntimeProject;
+  project: FolderProject;
   gateways: GatewayManager;
+  runtime: ProjectRuntime;
   workflowApi: WorkflowApi;
   apps: AppProcesses | null;
   port: number;
@@ -76,6 +48,11 @@ export class Runner {
 
   workflowApi(slug: string): WorkflowApi | undefined {
     return this.live.get(slug)?.workflowApi;
+  }
+
+  /** The deployment's workflows: routes, runs, schedules. */
+  runtime(slug: string): ProjectRuntime | undefined {
+    return this.live.get(slug)?.runtime;
   }
 
   isRunning(slug: string): boolean {
@@ -120,15 +97,30 @@ export class Runner {
     const manifest = JSON.parse(readFileSync(manifestFile, "utf8")) as ProjectManifest;
     const deployFile = path.join(dir, "deploy.json");
     const bundle: BundleManifest | null = existsSync(deployFile) ? (JSON.parse(readFileSync(deployFile, "utf8")) as BundleManifest) : null;
-    const project = new RuntimeProject(dir, manifest);
+    const project = new FolderProject(dir, manifest);
 
     const gg = await this.findGg();
     if (!gg.path) throw new BuildError("runtime_missing", "Graftcode Gateway (gg) isn't installed in the container.");
 
     const gateways = new GatewayManager(project, () => this.findGg());
-    const workflowApi = new WorkflowApi({ project: () => project, gateways: () => gateways });
-
     const slug = record.slug;
+    const dataDir = path.join(this.store.dataDir, "apps", slug, "data");
+    // Secrets come from the deployment's own env vars only, never the server's environment.
+    const deployEnv = { ...(record.env ?? {}) };
+    const runtime = new ProjectRuntime({
+      project,
+      gateways: () => gateways,
+      dataDir,
+      env: () => deployEnv,
+      clients: false,
+      schedules: true,
+      onEvent: (e, workflow) => {
+        if (e.type === "log" && (e.level === "error" || e.level === "warn")) this.store.log(slug, `[${workflow}] ${e.message}`);
+      },
+      onRun: (r) => this.store.log(slug, `run ${r.workflow}${r.trigger ? ` (${r.trigger})` : ""}: ${r.status} in ${r.durationMs}ms`)
+    });
+    const workflowApi = new WorkflowApi({ runner: () => runtime.runner });
+
     gateways.on("log", (l: { module: string; text: string }) => this.store.log(slug, `[${l.module}] ${l.text}`));
     gateways.on("state", (s) => {
       if (s.status === "failed") this.store.log(slug, `[${s.module}] failed: ${s.error ?? ""}`);
@@ -141,6 +133,11 @@ export class Runner {
 
     const apiUrl = await workflowApi.start();
     this.store.log(slug, `workflow API on ${apiUrl}`);
+    const started = runtime.start();
+    for (const w of started.warnings) this.store.log(slug, `warning: ${w}`);
+    const routes = runtime.runner.routes();
+    if (routes.length) this.store.log(slug, `routes: ${routes.map((r) => `${r.method} ${r.path} → ${r.workflow}`).join(", ")}`);
+    if (runtime.runner.activeSchedules().length) this.store.log(slug, `schedules: ${runtime.runner.activeSchedules().join(", ")}`);
 
     let apps: AppProcesses | null = null;
     let port = 0;
@@ -158,7 +155,7 @@ export class Runner {
         port,
         env: {
           ...record.env,
-          DATA_DIR: path.join(this.store.dataDir, "apps", slug, "data"),
+          DATA_DIR: dataDir,
           NODE_ENV: "production"
         }
       });
@@ -176,7 +173,7 @@ export class Runner {
       record.port = 0;
     }
 
-    this.live.set(slug, { record, project, gateways, workflowApi, apps, port });
+    this.live.set(slug, { record, project, gateways, runtime, workflowApi, apps, port });
     this.store.setPhase(record, "verifying", "Checking it answers");
   }
 
@@ -186,6 +183,7 @@ export class Runner {
     this.live.delete(slug);
     if (l.apps) l.apps.stopAll();
     l.workflowApi.close();
+    l.runtime.close();
     await l.gateways.disposeAll().catch(() => {});
     if (l.port) this.usedPorts.delete(l.port);
     if (!opts.keepStatus) {

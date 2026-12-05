@@ -105,6 +105,56 @@ export interface GgInfo {
 
 export type FsChange = { kind: "changed"; paths: string[] };
 
+/* ---------- Workflows run outside the canvas (apps, routes, schedules, Muse) ---------- */
+
+export type WorkflowRunSource = "api" | "route" | "schedule" | "muse" | "call" | "cli";
+
+/** One node's result in a recorded run (secrets hidden, large values trimmed). */
+export interface WorkflowRunNodeResult {
+  nodeId: string;
+  runId: string;
+  status: "pending" | "ready" | "running" | "success" | "failed" | "blocked" | "cancelled" | "skipped";
+  output?: unknown;
+  resolvedInputs?: Record<string, unknown>;
+  error?: { code: string; message: string; details?: unknown };
+  startedAt?: string;
+  completedAt?: string;
+  durationMs?: number;
+  attempts?: number;
+}
+
+/** A finished run the editor can lay over the canvas. */
+export interface WorkflowRunRecord {
+  id: string;
+  workflow: string;
+  source: WorkflowRunSource;
+  at: string;
+  status: string;
+  durationMs: number;
+  /** e.g. "POST /api/orders" or "every 5m". */
+  trigger?: string;
+  inputs: Record<string, unknown>;
+  outputs: Record<string, unknown>;
+  errors: { node: string; message: string }[];
+  results: WorkflowRunNodeResult[];
+}
+
+/** A table in the project database. */
+export interface DatabaseTable {
+  table: string;
+  columns: { name: string; type: string; pk: boolean }[];
+  rows: number;
+}
+
+/** What the user is looking at when they message Muse, so "change this block" means something. */
+export interface MuseContext {
+  /** Project-relative path of the workflow open on the canvas. */
+  workflow?: string | null;
+  /** Nodes selected on the canvas. */
+  selected?: { id: string; label?: string; functionId: string }[];
+}
+
+
 export interface NewModuleRequest {
   name: string;
   language: ModuleLanguage;
@@ -625,7 +675,7 @@ export interface PolymuseDesktopApi {
     /** Lists the models an endpoint advertises (GET /models). Never throws. */
     models(query: MuseModelQuery): Promise<MuseModelList>;
     /** Starts a turn; resolves when the turn ends. Works with no project open (Muse can create one). */
-    send(text: string): Promise<void>;
+    send(text: string, context?: MuseContext): Promise<void>;
     stop(): void;
     approve(id: string, allow: boolean): void;
     /** Restores every file the turn changed to its state before the turn. */
@@ -687,6 +737,22 @@ export interface PolymuseDesktopApi {
     onWorkflowLog(cb: (e: { at: string; level: "debug" | "info" | "success" | "warn" | "error"; message: string; runId: string; nodeId?: string; language?: string }) => void): () => void;
   };
 
+
+  /** Built-in blocks that reach outside the graph (database, HTTP, secrets, other workflows) run here. */
+  system: {
+    invoke(op: string, args: Record<string, unknown>, ctx: { runId: string; nodeId: string }): Promise<unknown>;
+  };
+
+  /** Workflows run outside the canvas: by apps, HTTP routes, schedules and Muse. */
+  workflows: {
+    /** Recent runs, newest first (optionally one workflow's). */
+    runs(workflow?: string): Promise<WorkflowRunRecord[]>;
+    onRun(cb: (record: WorkflowRunRecord) => void): () => void;
+    /** A workflow change that breaks an app, or two workflows claiming one route. */
+    onWarnings(cb: (warnings: string[]) => void): () => void;
+    /** Tables in the project database. */
+    database(): Promise<DatabaseTable[]>;
+  };
 
   /** Deploy to the self-hosted `polymuse-deploy` server. */
   deploy: {
@@ -813,6 +879,11 @@ export const IPC = {
   deployOpen: "deploy:open",
   deployEvent: "deploy:event",
   workflowApiLog: "workflowApi:log",
+  systemInvoke: "system:invoke",
+  workflowsRuns: "workflows:runs",
+  workflowsRun: "workflows:run",
+  workflowsWarnings: "workflows:warnings",
+  workflowsDatabase: "workflows:database",
   extSearch: "ext:search",
   extDetails: "ext:details",
   extIcon: "ext:icon",

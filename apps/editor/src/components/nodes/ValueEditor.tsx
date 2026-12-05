@@ -10,13 +10,28 @@ interface Props {
   compact?: boolean;
   placeholder?: string;
   multiline?: boolean;
+  /** Fixed choices: shown as a picker. */
+  options?: string[];
 }
 
 const base =
   "w-full rounded-sm border border-border-strong bg-input px-2 py-1 font-mono text-[12.5px] text-bright placeholder:text-faint focus:border-accent focus:outline-none";
 
 /** Literal editor driven by the parameter's TypeDescriptor. */
-export function ValueEditor({ type, value, onChange, onFocus, compact, placeholder, multiline }: Props) {
+export function ValueEditor({ type, value, onChange, onFocus, compact, placeholder, multiline, options }: Props) {
+  if (options?.length) {
+    const cur = value === undefined || value === null ? "" : String(value);
+    return (
+      <select className={cx(base, "nodrag")} value={cur} onFocus={onFocus} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}>
+        {!options.includes(cur) && <option value={cur}>{cur || "(choose)"}</option>}
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    );
+  }
   if (type.type === "boolean") {
     return (
       <label className="flex items-center gap-2 font-mono text-[12.5px]">

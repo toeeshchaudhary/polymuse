@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { MuseDiffFile, MuseItem, MuseOpenTarget, MuseSessionSummary, MuseTestResult, MuseUsage } from "@polymuse/ide-protocol";
+import type { MuseContext, MuseDiffFile, MuseItem, MuseOpenTarget, MuseSessionSummary, MuseTestResult, MuseUsage } from "@polymuse/ide-protocol";
 import { complete, stream, type ChatMessage, type ModelConfig } from "./model";
 import { SYSTEM_PROMPT } from "./prompt";
 import { autonomy, modelConfig } from "./store";
@@ -22,6 +22,7 @@ export interface MuseHost {
   apps: ToolContext["apps"];
   checkPage: ToolContext["checkPage"];
   workflowContracts: ToolContext["workflowContracts"];
+  runtime: ToolContext["runtime"];
   deployReady: ToolContext["deployReady"];
   deploy: ToolContext["deploy"];
   emitItem(item: MuseItem): void;
@@ -259,12 +260,13 @@ export class MuseService {
     }
   }
 
-  async send(text: string) {
+  async send(text: string, context?: MuseContext) {
     if (this.busy) throw new Error("Muse is still working. Press Stop first.");
     const cfg = await this.config();
     const { maxSteps, turnTokenBudget } = await modelConfig();
     if (!this.messages.length) this.messages.push({ role: "system", content: SYSTEM_PROMPT });
-    this.messages.push({ role: "user", content: text });
+    // What's on screen, so "change this block" or "make it faster" points at something.
+    this.messages.push({ role: "user", content: text + canvasNote(context) });
     this.upsert({ id: randomUUID(), kind: "user", text });
 
     const turn = randomUUID();
@@ -281,6 +283,7 @@ export class MuseService {
       apps: this.host.apps,
       checkPage: this.host.checkPage,
       workflowContracts: this.host.workflowContracts,
+      runtime: this.host.runtime,
       deployReady: this.host.deployReady,
       deploy: this.host.deploy,
       open: (target) => this.host.emitOpen(target),
@@ -384,4 +387,12 @@ export class MuseService {
       this.setBusy(false);
     }
   }
+}
+
+/** "[On the canvas: workflows/x.polymuse.json; selected: Total (sum), …]" appended to the user's message. */
+export function canvasNote(context?: MuseContext): string {
+  if (!context?.workflow) return "";
+  const name = context.workflow.replace(/^workflows\//, "").replace(/\.polymuse\.json$/, "");
+  const sel = (context.selected ?? []).slice(0, 12).map((n) => `${n.label ? `${n.label} ` : ""}(id ${n.id}, ${n.functionId.replace(/^polymuse\.native::/, "block ").replace(/^mod:([^:]+)::/, "$1.")})`);
+  return `\n\n[On the canvas: workflow ${name}${sel.length ? `; selected: ${sel.join(", ")}` : "; nothing selected"}. "This", "it" or "the block" likely means ${sel.length ? "the selection" : "this workflow"}.]`;
 }

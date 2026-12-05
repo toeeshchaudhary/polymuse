@@ -43,10 +43,16 @@ export function NodeLibrary() {
       });
     }
     const native = all.filter((f) => f.serviceId === NATIVE_SERVICE_ID && match(f));
-    for (const [role, title] of [["input", "Input"], ["utility", "Utility"], ["output", "Output"]] as const) {
-      const items = native.filter((f) => f.role === role);
-      if (items.length) out.push({ key: `native-${role}`, title, color: LANG_COLOR.native, items });
+    // Built-in blocks: by category (Triggers, Data, …); uncategorised ones by role.
+    const ROLE_TITLE: Record<string, string> = { input: "Input", utility: "Utility", output: "Output", function: "Utility" };
+    const groupOf = (f: FunctionDefinition) => f.category ?? ROLE_TITLE[f.role ?? "utility"] ?? "Utility";
+    for (const title of ["Triggers", "Input", "Logic", "Data", "Web", "Workflows", "Utility", "Output"]) {
+      const items = native.filter((f) => groupOf(f) === title);
+      if (items.length) out.push({ key: `native-${title}`, title, color: LANG_COLOR.native, items });
     }
+    const known = new Set(["Triggers", "Input", "Logic", "Data", "Web", "Workflows", "Utility", "Output"]);
+    const extra = native.filter((f) => !known.has(groupOf(f)));
+    if (extra.length) out.push({ key: "native-other", title: "Other", color: LANG_COLOR.native, items: extra });
     return out;
   }, [q, fnTick, svcTick]);
 

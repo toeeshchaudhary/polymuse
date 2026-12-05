@@ -1,6 +1,15 @@
 import { memo } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { RESULT_PORT, formatType, type FunctionDefinition, type FunctionParameter, type NodeExecutionStatus } from "@polymuse/core";
+import {
+  RESULT_PORT,
+  SKIP_CODE,
+  describeValue,
+  formatType,
+  type FunctionDefinition,
+  type FunctionParameter,
+  type NodeExecutionStatus,
+  type WorkflowValue
+} from "@polymuse/core";
 import { functions } from "../../lib/runtime";
 import { Link2 } from "lucide-react";
 import { LANG_COLOR, cx, nodeKindLabel, preview } from "../../lib/ui";
@@ -41,7 +50,14 @@ function typeColor(t: FunctionParameter["type"]["type"]): string {
   }
 }
 
-function NodePort({ param, connected, literal }: { param: FunctionParameter; connected: boolean; literal: string }) {
+/** The type of a value that actually flowed, e.g. "number[12]" or "object". */
+export function observedType(v: WorkflowValue | undefined): string | undefined {
+  if (v === undefined) return undefined;
+  const t = formatType(describeValue(v));
+  return Array.isArray(v) ? t.replace(/\[\]$/, `[${v.length}]`) : t;
+}
+
+function NodePort({ param, connected, literal, observed }: { param: FunctionParameter; connected: boolean; literal: string; observed?: string }) {
   return (
     <div className="relative flex items-center gap-2 px-3 py-[3px]">
       <Handle
@@ -55,8 +71,19 @@ function NodePort({ param, connected, literal }: { param: FunctionParameter; con
         {!param.required && "?"}
       </span>
       {param.type.type !== "unknown" && <span className="font-mono text-[11px] text-faint">{formatType(param.type)}</span>}
-      <span className="ml-auto flex max-w-[110px] items-center truncate font-mono text-[11px] text-muted">
-        {connected ? <Link2 size={13} strokeWidth={1.75} className="text-muted" aria-label="Connected" /> : literal}
+      <span className="ml-auto flex max-w-[130px] items-center gap-1 truncate font-mono text-[11px] text-muted">
+        {connected ? (
+          <>
+            {observed && (
+              <span className="truncate text-text" title="Type of the value from the last run">
+                {observed}
+              </span>
+            )}
+            <Link2 size={13} strokeWidth={1.75} className="shrink-0 text-muted" aria-label="Connected" />
+          </>
+        ) : (
+          literal
+        )}
       </span>
     </div>
   );
@@ -76,7 +103,9 @@ function FunctionNodeImpl({ id, data, selected }: NodeProps<PMNode>) {
   const isOutput = def?.role === "output";
   const disabled = data.config.disabled;
 
-  const st = status ? STATUS[status] : undefined;
+  const branchSkipped = status === "skipped" && result?.error?.code === SKIP_CODE;
+  const st = status ? (branchSkipped ? { glyph: "idle" as GlyphState, label: "Branch not taken" } : STATUS[status]) : undefined;
+  const params = def ? def.parameters.filter((p) => !p.hidden) : [];
 
   return (
     <div
@@ -105,26 +134,31 @@ function FunctionNodeImpl({ id, data, selected }: NodeProps<PMNode>) {
 
       {/* inputs */}
       {def && isInput ? (
-        <div className="border-t border-border px-3 py-2">
-          {def.parameters.map((p) => (
-            <ValueEditor
-              key={p.name}
-              compact
-              type={p.type}
-              multiline={def.remoteName === "csv_input"}
-              value={data.parameters[p.name]}
-              onFocus={checkpoint}
-              onChange={(v) => setParameter(id, p.name, v)}
-            />
+        <div className="space-y-1.5 border-t border-border px-3 py-2">
+          {params.map((p) => (
+            <div key={p.name}>
+              {params.length > 1 && <div className="mb-0.5 font-mono text-[11px] text-muted">{p.displayName ?? p.name}</div>}
+              <ValueEditor
+                compact
+                type={p.type}
+                options={p.options}
+                multiline={p.multiline || def.remoteName === "csv_input"}
+                value={data.parameters[p.name]}
+                placeholder={p.defaultValue !== undefined && typeof p.defaultValue !== "object" ? String(p.defaultValue) : undefined}
+                onFocus={checkpoint}
+                onChange={(v) => setParameter(id, p.name, v)}
+              />
+            </div>
           ))}
         </div>
-      ) : def && def.parameters.length > 0 ? (
+      ) : def && params.length > 0 ? (
         <div className="border-t border-border py-1.5">
-          {def.parameters.map((p) => (
+          {params.map((p) => (
             <NodePort
               key={p.name}
               param={p}
               connected={connected.has(p.name)}
+              observed={connected.has(p.name) ? observedType(result?.resolvedInputs?.[p.name]) : undefined}
               literal={data.parameters[p.name] !== undefined ? preview(data.parameters[p.name], 18) : p.defaultValue !== undefined ? `= ${preview(p.defaultValue, 14)}` : p.required ? "required" : ""}
             />
           ))}
@@ -155,6 +189,9 @@ function FunctionNodeImpl({ id, data, selected }: NodeProps<PMNode>) {
         </div>
       )}
 
+      {branchSkipped && (
+        <div className="rounded-b-md border-t border-border px-3 py-1.5 text-[12px] leading-snug text-muted">Branch not taken</div>
+      )}
       {result?.error && (status === "failed" || status === "blocked") && (
         <div
           className={cx(

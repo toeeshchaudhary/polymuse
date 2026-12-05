@@ -8,7 +8,7 @@ import type {
   WorkflowRunStatus,
   WorkflowValue
 } from "../schema/types";
-import { PolymuseError, isInvocationOutcome } from "../schema/types";
+import { PolymuseError, SKIP_CODE, isInvocationOutcome } from "../schema/types";
 import { validateValue } from "../schema/validation";
 import { createId } from "../schema/workflow";
 import { Scheduler } from "../graph/scheduler";
@@ -138,8 +138,9 @@ export async function executeWorkflow(graph: GraphLike, opts: ExecuteOptions): P
     }
   };
 
-  const runOne = async (node: WorkflowNode): Promise<boolean> => {
-    if (opts.signal?.aborted) return false;
+  /** ok: succeeded; skip: a branch not taken (not a failure); fail: failed, disabled or cancelled. */
+  const runOne = async (node: WorkflowNode): Promise<"ok" | "skip" | "fail"> => {
+    if (opts.signal?.aborted) return "fail";
     const def = opts.resolve(node.functionId);
     const tag = langTag(def);
     const name = def?.remoteName ?? node.functionId;
@@ -148,7 +149,7 @@ export async function executeWorkflow(graph: GraphLike, opts: ExecuteOptions): P
       const r = store.set({ nodeId: node.id, runId, status: "skipped" });
       bus.emit({ type: "node:status", runId, at: now(), result: r });
       log("info", `SKIPPED  ${name} (disabled)`, node.id, tag);
-      return false;
+      return "fail";
     }
 
     const result = await runNode(node, def, graph.edges, store, opts, runId, (r) =>
@@ -156,14 +157,18 @@ export async function executeWorkflow(graph: GraphLike, opts: ExecuteOptions): P
     , (level, msg) => log(level, msg, node.id, tag));
     if (result.status === "success") {
       log("success", `SUCCESS  ${name} (${result.durationMs}ms)`, node.id, tag);
-      return true;
+      return "ok";
+    }
+    if (result.status === "skipped") {
+      log("info", `SKIPPED  ${name}: ${result.error?.message ?? "branch not taken"}`, node.id, tag);
+      return "skip";
     }
     if (result.status === "cancelled") {
       log("warn", `CANCELLED ${name}`, node.id, tag);
-      return false;
+      return "fail";
     }
     log("error", `FAILED   ${name}: ${result.error?.message}`, node.id, tag);
-    return false;
+    return "fail";
   };
 
   const inFlight = new Map<string, Promise<void>>();
@@ -174,14 +179,15 @@ export async function executeWorkflow(graph: GraphLike, opts: ExecuteOptions): P
     }
     for (const id of scheduler.take(concurrency - inFlight.size)) {
       const node = byId.get(id)!;
-      const p = runOne(node).then((ok) => {
+      const p = runOne(node).then((outcome) => {
         inFlight.delete(id);
         const status = store.get(id)?.status;
-        if (ok) anySucceeded = true;
-        else if (status !== "skipped" && status !== "cancelled") anyFailed = true;
+        if (outcome === "ok") anySucceeded = true;
+        else if (outcome === "fail" && status !== "skipped" && status !== "cancelled") anyFailed = true;
         // A cancelled node leaves its dependents pending; they are reported as cancelled below.
         if (status === "cancelled") scheduler.complete(id, false);
-        else markBlocked(scheduler.complete(id, ok), id);
+        // A skipped branch lets its dependents run; they skip themselves unless they join branches.
+        else markBlocked(scheduler.complete(id, outcome !== "fail"), id);
       });
       inFlight.set(id, p);
     }
@@ -238,18 +244,40 @@ async function runNode(
 
   if (!def) return fail("UNRESOLVED_FUNCTION", `Function "${node.functionId}" is not available`);
 
+  const skip = (message: string, extra: Partial<NodeExecutionResult> = {}) => {
+    const r = store.set({
+      nodeId: node.id,
+      runId,
+      status: "skipped",
+      startedAt,
+      completedAt: now(),
+      durationMs: Math.round(performance.now() - t0),
+      error: { code: SKIP_CODE, message },
+      ...extra
+    });
+    emit(r);
+    return r;
+  };
+  // A branch upstream wasn't taken: this node doesn't run either, unless it joins branches.
+  if (!def.acceptsSkipped) {
+    const skippedFrom = edges.find((e) => e.targetNodeId === node.id && isBranchSkip(store.get(e.sourceNodeId), runId));
+    if (skippedFrom) return skip(`Branch not taken (${skippedFrom.sourceNodeId} was skipped)`);
+  }
+
   const adapter = opts.adapters[def.invocation];
   if (!adapter) return fail("NO_ADAPTER", `No invocation adapter registered for "${def.invocation}"`);
 
   let inputs: Record<string, WorkflowValue>;
   try {
-    inputs = resolveInputs(node, def, edges, (id) => store.get(id)).values;
+    inputs = resolveInputs(node, def, edges, (id) => store.get(id), def.acceptsSkipped).values;
   } catch (e) {
     const err = e instanceof PolymuseError ? e : new PolymuseError("INPUT_RESOLUTION", String(e));
     return fail(err.code, err.message);
   }
   for (const p of def.parameters) {
     if (inputs[p.name] === undefined) continue;
+    // Module functions take lists and objects through text parameters; the adapter encodes them.
+    if (acceptsJsonText(def, p.type, inputs[p.name])) continue;
     const msg = validateValue(inputs[p.name], p.type, p.name);
     if (msg) return fail("INVALID_INPUT", msg, { resolvedInputs: inputs });
   }
@@ -310,6 +338,7 @@ async function runNode(
         e instanceof PolymuseError
           ? e
           : new PolymuseError("INVOCATION_FAILED", e instanceof Error ? e.message : String(e));
+      if (lastError.code === SKIP_CODE) return skip(lastError.message, { resolvedInputs: inputs });
       if (lastError.code === "CANCELLED") break;
       if (attempt < maxAttempts) log("warn", `retry ${attempt}/${maxAttempts - 1} after: ${lastError.message}`);
     } finally {
@@ -322,4 +351,17 @@ async function runNode(
     attempts: maxAttempts,
     error: { code: lastError!.code, message: lastError!.message, details: lastError!.details }
   });
+}
+
+/** A node that skipped because a branch wasn't taken (not one that was disabled). */
+export function isBranchSkip(r: NodeExecutionResult | undefined, runId: string): boolean {
+  return !!r && r.runId === runId && r.status === "skipped" && r.error?.code === SKIP_CODE;
+}
+
+/**
+ * Graftcode carries lists and objects to module functions as JSON text, so a text parameter
+ * on a module function accepts them and the MCP adapter encodes them on the way out.
+ */
+export function acceptsJsonText(def: FunctionDefinition, type: { type: string }, value: WorkflowValue | undefined): boolean {
+  return def.invocation === "mcp" && type.type === "string" && value !== null && typeof value === "object";
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { desktop } from "../../lib/desktop";
-import { ChevronDown, ChevronRight, ExternalLink, Plus, Rocket, Workflow } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, History, Plus, Rocket, Workflow } from "lucide-react";
+import { relativeTime, runLabel, showRun, useRuns } from "../../stores/runs";
+import { StateGlyph, type GlyphState } from "./StateGlyph";
 import { newWorkflowFile, openWorkflowFile } from "../../lib/project-actions";
 import { cx } from "../../lib/ui";
 import { useEditor } from "../../stores/editor";
@@ -47,7 +49,60 @@ export function WorkflowsView() {
           <Plus size={14} strokeWidth={1.75} /> New workflow
         </button>
       </div>
+      <RecentRuns />
       <Deployments />
+    </div>
+  );
+}
+
+const RUN_GLYPH: Record<string, GlyphState> = { success: "ok", partial: "warn", failed: "error", cancelled: "idle", running: "busy" };
+
+/** Runs started by apps, routes, schedules and Muse; click one to see its values on the canvas. */
+function RecentRuns() {
+  const runs = useRuns((s) => s.runs);
+  const [open, setOpen] = useState(false);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, [open]);
+
+  return (
+    <div className="mt-1 shrink-0 border-t border-border pt-1.5">
+      <button className="flex h-[24px] w-full items-center gap-1 px-3 text-[12px] text-muted hover:text-bright" onClick={() => setOpen(!open)} aria-expanded={open}>
+        {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        <History size={12} strokeWidth={1.9} />
+        <span className="flex-1 text-left">Recent runs</span>
+        <span className="tabular">{runs.length}</span>
+      </button>
+      {open && (
+        <ul className="max-h-[260px] overflow-y-auto pb-2">
+          {runs.length === 0 && (
+            <li className="px-4 py-1.5 text-[12px] leading-[1.45] text-muted">Runs started by apps, HTTP routes, schedules and Muse show up here. Click one to see its values on the canvas.</li>
+          )}
+          {runs.map((r) => (
+            <li key={r.id}>
+              <button
+                className="flex w-full items-center gap-1.5 px-3 py-1 text-left hover:bg-hover"
+                onClick={() => void showRun(r)}
+                title={r.errors[0]?.message ?? `${r.workflow} · ${r.status}`}
+              >
+                <StateGlyph state={RUN_GLYPH[r.status] ?? "idle"} label={r.status} size={12} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12.5px] text-text">{r.workflow}</span>
+                  <span className="block truncate font-mono text-[11px] text-muted">{runLabel(r)}</span>
+                </span>
+                <span className="shrink-0 text-right text-[11px] leading-tight text-muted tabular">
+                  {relativeTime(r.at)}
+                  <br />
+                  {r.durationMs} ms
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

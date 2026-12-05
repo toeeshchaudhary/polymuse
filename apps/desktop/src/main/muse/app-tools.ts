@@ -2,9 +2,9 @@
  * Muse's full-stack app tools: scaffold apps/<name>/, install packages, run its dev server,
  * read its logs, call its API and load its pages to prove they render.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { answers, spawnNpm, type AppProcesses } from "@polymuse/runtime";
+import { answers, matchPath, routesUsedBy, spawnNpm, workflowsUsedBy, type AppProcesses } from "@polymuse/runtime";
 import type { PageReport } from "../page-check";
 import type { WorkflowContract } from "@polymuse/runtime";
 import type { ToolSpec } from "./model";
@@ -92,32 +92,8 @@ function npm(args: string[], cwd: string, signal: AbortSignal, timeoutMs = 600_0
 
 const tail = (lines: string[], n: number) => lines.slice(-n).join("\n");
 
-const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
-/** runWorkflow("name", …) on the server or the page, or a direct /api/workflows/<name> call. */
-const WORKFLOW_CALL = [/\brunWorkflow\s*(?:<[^>()]*>)?\(\s*["'`]([\w.-]+)["'`]/g, /\/api\/workflows\/([\w.-]+)/g];
-
-/** The workflow names an app's code calls. server/workflows.ts is the helper itself, so it is skipped. */
-export function workflowsUsedBy(appDir: string): Set<string> {
-  const used = new Set<string>();
-  const visit = (dir: string) => {
-    if (!existsSync(dir)) return;
-    for (const entry of readdirSync(dir)) {
-      if (entry === "node_modules" || entry.startsWith(".")) continue;
-      const abs = path.join(dir, entry);
-      if (statSync(abs).isDirectory()) visit(abs);
-      else if (CODE_FILE.test(entry) && path.relative(appDir, abs).split(path.sep).join("/") !== "server/workflows.ts") {
-        // Commented-out calls and examples don't count. Only whole-line // comments are cut, so URLs stay intact.
-        const text = readFileSync(abs, "utf8")
-          .replace(/\/\*[\s\S]*?\*\//g, "")
-          .replace(/^\s*\/\/.*$/gm, "");
-        for (const re of WORKFLOW_CALL) for (const m of text.matchAll(re)) used.add(m[1]);
-      }
-    }
-  };
-  visit(path.join(appDir, "server"));
-  visit(path.join(appDir, "src"));
-  return used;
-}
+/** Re-exported for tests and callers that used it from here. */
+export { workflowsUsedBy };
 
 /**
  * Polymuse apps run on workflows: refuse to present or ship one whose logic never touches a
@@ -126,16 +102,27 @@ export function workflowsUsedBy(appDir: string): Set<string> {
  */
 function workflowGate(ctx: AppToolContext, app: string): { problem: string } | { used: string[] } {
   const apps = needApps(ctx);
-  const used = workflowsUsedBy(apps.dir(app));
-  const known = new Set(ctx.workflowContracts().map((c) => c.name));
+  const dir = apps.dir(app);
+  const contracts = ctx.workflowContracts();
+  const known = new Set(contracts.map((c) => c.name));
+  const used = workflowsUsedBy(dir, [...known]);
+  // Routes the app fetches that HTTP-route blocks serve count as using those workflows.
+  const fetched = [...routesUsedBy(dir)];
+  for (const c of contracts)
+    if (c.routes.some((r) => fetched.some((f) => matchPath(r.path, f) || matchPath(r.path, f.replace(/\/$/, "/x"))))) used.add(c.name);
   if (!used.size)
     return {
-      problem: `apps/${app} doesn't run any workflow. In Polymuse the app's logic lives in functions wired into workflows; the app only stores data and calls them. Move the logic out of the routes and components: build it as module functions, save_workflow, prove it with run_workflow, then call it from the routes with runWorkflow("<name>", inputs) (workflow_endpoints lists the ids). ${known.size ? `Existing workflows: ${[...known].join(", ")}.` : "The project has no workflows yet."}`
+      problem: `apps/${app} doesn't use any workflow. In Polymuse the app's back end is workflows: HTTP route blocks serve its /api routes (reading and writing the database with Data blocks), and other workflows are called with workflows.<name>(…) from server/polymuse.gen.ts. Build them (save_workflow, prove with test_route or run_workflow) and have the page fetch those routes. ${known.size ? `Existing workflows: ${[...known].join(", ")}.` : "The project has no workflows yet."}`
     };
   const missing = [...used].filter((n) => !known.has(n));
   if (missing.length)
     return {
-      problem: `apps/${app} calls workflow${missing.length === 1 ? "" : "s"} that don't exist: ${missing.join(", ")}. ${known.size ? `The project has: ${[...known].join(", ")}.` : "The project has no workflows yet."} Build the missing ones with save_workflow (and prove them with run_workflow), or fix the names in the code.`
+      problem: `apps/${app} calls workflow${missing.length === 1 ? "" : "s"} that don't exist: ${missing.join(", ")}. ${known.size ? `The project has: ${[...known].join(", ")}.` : "The project has no workflows yet."} Build the missing ones with save_workflow (and prove them), or fix the names in the code.`
+    };
+  const hollow = contracts.filter((c) => used.has(c.name) && c.trivial).map((c) => c.name);
+  if (hollow.length === used.size)
+    return {
+      problem: `The workflows apps/${app} uses (${hollow.join(", ")}) only pass values through: no function, data, logic or web block does any work. Put the app's real logic in them.`
     };
   return { used: [...used].sort() };
 }
@@ -170,8 +157,8 @@ export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Pro
           .map((f) => `- apps/${name}/${f}`)
           .join("\n")}\nNext: install_packages {"app":"${name}"}, then start_app. Replace the example items API and page with what the user asked for.\n${
           ctx.workflowContracts().length
-            ? `The project's workflows (${ctx.workflowContracts().map((c) => c.name).join(", ")}) are this app's back end: call them from the routes with runWorkflow; workflow_endpoints lists their ids.`
-            : "The project has no workflows yet. The app's logic belongs in workflows, not in server/ or src/: build the module functions and save_workflow for each thing the app does, prove them with run_workflow, then call them from the routes with runWorkflow. open_preview refuses an app that runs no workflows."
+            ? `The project's workflows (${ctx.workflowContracts().map((c) => c.name).join(", ")}) are this app's back end. Its /api requests that server/api.ts doesn't handle go to the workflows' HTTP routes automatically; other workflows are typed in server/polymuse.gen.ts and src/polymuse.gen.ts (workflows.<name>(…)).`
+            : "The project has no workflows yet. The app's back end belongs in workflows, not in server/: HTTP route blocks for its /api routes, Data blocks for its database (tables in db/schema.sql). /api requests server/api.ts doesn't handle are forwarded to those routes automatically. open_preview refuses an app that uses no workflows."
         }`
       };
     }

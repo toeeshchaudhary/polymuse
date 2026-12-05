@@ -67,6 +67,13 @@ export class Router {
       if (url.pathname === "/workflows" || url.pathname.startsWith("/workflows/")) {
         return proxyTo(req, res, api.url, { authorization: `Bearer ${api.token}` });
       }
+      // A workflow deployment has no app of its own: its HTTP-route blocks are its API.
+      // (App deployments forward /api to the workflow API through the app's own server.)
+      if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+        const target = new URL(`/routes${url.pathname}${url.search}`, api.url);
+        req.url = target.pathname + target.search;
+        return proxyTo(req, res, api.url, { authorization: `Bearer ${api.token}`, "x-forwarded-for": this.clientIp(req) });
+      }
     }
 
     return html(res, 503, errorPage(record.status === "building" ? "Building" : "Not running", record.error?.message ?? "This app is starting or stopped."));

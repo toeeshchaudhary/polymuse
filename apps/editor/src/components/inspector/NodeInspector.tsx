@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Play, Trash2 } from "lucide-react";
-import { getPath, formatType, type NodeExecutionStatus } from "@polymuse/core";
+import { SKIP_CODE, getPath, formatType, type NodeExecutionStatus } from "@polymuse/core";
 import { functions, services } from "../../lib/runtime";
 import { LANG_COLOR, LANG_LABEL, cx, nodeKindLabel } from "../../lib/ui";
 import { useRuntime } from "../../stores/runtime";
@@ -139,6 +139,41 @@ function EmptyInspector() {
   );
 }
 
+const KEY_RE = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
+
+/** The stable name apps call this block by. Kept when the block is relabelled or recreated. */
+function ApiNameField({ node, onChange }: { node: PMNode; onChange: (key: string | undefined) => void }) {
+  const [text, setText] = useState(node.data.key ?? "");
+  useEffect(() => setText(node.data.key ?? ""), [node.id, node.data.key]);
+  const invalid = text !== "" && !KEY_RE.test(text);
+  return (
+    <div className="mt-2">
+      <label className="text-[12px] text-muted" htmlFor={`key-${node.id}`}>
+        API name
+      </label>
+      <input
+        id={`key-${node.id}`}
+        className={cx(
+          "mt-0.5 h-[26px] w-full rounded-sm border bg-input px-2 font-mono text-[12.5px] text-bright placeholder:text-faint focus:outline-none",
+          invalid ? "border-error" : "border-border-strong focus:border-accent"
+        )}
+        value={text}
+        placeholder={node.id}
+        aria-invalid={invalid}
+        onChange={(e) => {
+          const v = e.target.value.trim();
+          setText(v);
+          if (v === "") onChange(undefined);
+          else if (KEY_RE.test(v)) onChange(v);
+        }}
+      />
+      <p className={cx("mt-0.5 text-[11.5px] leading-snug", invalid ? "text-error" : "text-faint")}>
+        {invalid ? "Start with a letter or _, then letters, digits, _ or -." : "Apps and the API call this block by this name. Keep it stable; renaming it breaks callers."}
+      </p>
+    </div>
+  );
+}
+
 function NodeInspector({ node }: { node: PMNode }) {
   const result = useRuntime((s) => s.results[node.id]);
   const running = useRuntime((s) => s.running);
@@ -149,7 +184,7 @@ function NodeInspector({ node }: { node: PMNode }) {
   const [showRaw, setShowRaw] = useState(false);
   const color = def ? LANG_COLOR[def.language] : "#f85149";
   const schemaChanged = !!(def?.schemaFingerprint && node.data.functionVersion && def.schemaFingerprint !== node.data.functionVersion);
-  const st = result ? STATUS[result.status] : undefined;
+  const st = result ? (result.error?.code === SKIP_CODE ? { glyph: "idle" as GlyphState, label: "Branch not taken" } : STATUS[result.status]) : undefined;
 
   return (
     <div className="pb-8">
@@ -171,6 +206,9 @@ function NodeInspector({ node }: { node: PMNode }) {
           onChange={(e) => updateNodeData(node.id, { label: e.target.value || undefined }, false)}
         />
         {def?.description && <p className="mt-1 text-[12.5px] leading-snug text-muted">{def.description}</p>}
+        {def && (def.role === "input" || def.role === "output" || def.category === "Triggers") && def.remoteName !== "secret" && (
+          <ApiNameField node={node} onChange={(key) => updateNodeData(node.id, { key }, false)} />
+        )}
         {!def && (
           <p className="mt-2 rounded-sm border border-error/50 bg-error/10 p-2 text-[12.5px] text-error" role="alert">
             <span className="font-mono">{node.data.functionId}</span> is not available. Connect or refresh its service; the node will re-bind automatically.
@@ -204,12 +242,14 @@ function NodeInspector({ node }: { node: PMNode }) {
         </Section>
       )}
 
-      {def && def.parameters.length > 0 && (
+      {def && def.parameters.some((p) => !p.hidden) && (
         <Section title="Parameters">
           <div className="divide-y divide-border">
-            {def.parameters.map((p) => (
-              <ParameterEditor key={p.name} node={node} param={p} />
-            ))}
+            {def.parameters
+              .filter((p) => !p.hidden)
+              .map((p) => (
+                <ParameterEditor key={p.name} node={node} param={p} />
+              ))}
           </div>
         </Section>
       )}
@@ -238,9 +278,14 @@ function NodeInspector({ node }: { node: PMNode }) {
       </Section>
 
       {result?.error && (
-        <Section title="Error">
-          <div className={cx("rounded-sm border p-2 text-[12.5px] leading-snug", result.status === "blocked" ? "border-warn/50 bg-warn/10 text-warn" : "border-error/50 bg-error/10 text-error")}>
-            <div className="font-mono font-semibold">{result.error.code}</div>
+        <Section title={result.error.code === SKIP_CODE ? "Skipped" : "Error"}>
+          <div
+            className={cx(
+              "rounded-sm border p-2 text-[12.5px] leading-snug",
+              result.error.code === SKIP_CODE ? "border-border-strong bg-slate text-muted" : result.status === "blocked" ? "border-warn/50 bg-warn/10 text-warn" : "border-error/50 bg-error/10 text-error"
+            )}
+          >
+            <div className="font-mono font-semibold">{result.error.code === SKIP_CODE ? "Branch not taken" : result.error.code}</div>
             <div className="mt-0.5 whitespace-pre-wrap font-mono text-[12px]">{result.error.message}</div>
           </div>
           {result.error.details !== undefined && (

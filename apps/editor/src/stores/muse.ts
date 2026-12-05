@@ -1,7 +1,9 @@
 import { create } from "zustand";
-import type { MuseItem, MuseSettings, MuseUsage } from "@polymuse/ide-protocol";
+import type { MuseContext, MuseItem, MuseSettings, MuseUsage } from "@polymuse/ide-protocol";
 import { desktop } from "../lib/desktop";
 import { useRuntime } from "./runtime";
+import { useEditor } from "./editor";
+import { useWorkspace } from "./workspace";
 
 interface MuseState {
   items: MuseItem[];
@@ -92,9 +94,30 @@ export function wireMuse() {
   void useMuse.getState().reload();
 }
 
-/** Send a prompt to Muse from anywhere (Welcome screen, panel). */
+/** What Muse should know the user is looking at: the open workflow and the selected blocks. */
+export function museContext(): MuseContext {
+  const workflow = useEditor.getState().workflowPath ?? null;
+  const selected = workflow
+    ? useWorkspace
+        .getState()
+        .nodes.filter((n) => n.selected)
+        .map((n) => ({ id: n.id, ...(n.data.label ? { label: n.data.label } : {}), functionId: n.data.functionId }))
+    : [];
+  return { workflow, selected };
+}
+
+/** Send a prompt to Muse from anywhere (Welcome screen, panel). Saves the canvas first so Muse never reads a stale file. */
 export async function askMuse(text: string) {
   if (!desktop) return;
   wireMuse();
-  await desktop.muse.send(text);
+  try {
+    const ws = useWorkspace.getState();
+    if (useEditor.getState().workflowPath && ws.revision !== ws.savedRevision) {
+      const { saveNow } = await import("../lib/workspace-actions");
+      await saveNow();
+    }
+  } catch {
+    /* nothing open to save */
+  }
+  await desktop.muse.send(text, museContext());
 }

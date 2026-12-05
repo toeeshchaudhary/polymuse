@@ -47,6 +47,12 @@ export interface FunctionParameter {
   type: TypeDescriptor;
   required: boolean;
   defaultValue?: WorkflowValue;
+  /** Fixed choices (the editor shows a picker). */
+  options?: string[];
+  /** Long text (SQL, templates): the editor shows a multi-line box. */
+  multiline?: boolean;
+  /** Filled in by the runtime (e.g. the request a route trigger received); not shown or set by hand. */
+  hidden?: boolean;
 }
 
 /** UI hint for native nodes so the editor knows how to render them. */
@@ -72,6 +78,13 @@ export interface FunctionDefinition {
   isIdempotent?: boolean;
 
   role?: NodeRole;
+  /** Library group for built-in blocks, e.g. "Triggers", "Data", "Logic", "Web". */
+  category?: string;
+  /**
+   * Runs even when an upstream branch was skipped (an "If" that didn't pass): the skipped
+   * inputs are simply missing. Used by blocks that join branches, like "First of".
+   */
+  acceptsSkipped?: boolean;
   /** Output-node renderer. "visual" picks the best view (image, chart, table, JSON) like a notebook cell. */
   renderer?: "json" | "text" | "chart" | "table" | "visual";
 }
@@ -97,6 +110,11 @@ export interface ServiceDefinition {
 
 export interface WorkflowNode {
   id: string;
+  /**
+   * Stable name apps and the API use for an input, output or trigger block. Survives the
+   * node being recreated or relabelled on the canvas. Falls back to the node id.
+   */
+  key?: string;
   functionId: string;
   functionVersion?: string;
   label?: string;
@@ -204,6 +222,13 @@ export interface InvocationAdapter {
     context: InvocationContext
   ): Promise<WorkflowValue | InvocationOutcome>;
 }
+
+/**
+ * Thrown by a block to say "this branch doesn't run" (an If whose condition is false). The
+ * node is marked skipped and so is everything downstream, unless a block accepts skipped
+ * inputs. A skip is not a failure.
+ */
+export const SKIP_CODE = "BRANCH_SKIPPED";
 
 /** Errors thrown by adapters should use this so the engine can keep the code. */
 export class PolymuseError extends Error {

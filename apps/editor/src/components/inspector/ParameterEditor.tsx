@@ -51,6 +51,8 @@ export function ParameterEditor({ node, param }: { node: PMNode; param: Function
       ) : (
         <ValueEditor
           type={param.type}
+          options={param.options}
+          multiline={param.multiline}
           value={literal}
           onFocus={checkpoint}
           onChange={(v) => setParameter(node.id, param.name, v)}

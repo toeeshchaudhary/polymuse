@@ -106,7 +106,9 @@ export function validateWorkflow(graph: GraphLike, resolve: FunctionResolver): V
         const src = nodes.get(edge.sourceNodeId);
         const srcDef = src ? resolve(src.functionId) : undefined;
         if (srcDef && !edge.propertyPath?.length) {
-          const c = checkCompatibility(srcDef.output, p.type);
+          // Module functions take lists and objects through text parameters (encoded as JSON).
+          const jsonText = def.invocation === "mcp" && p.type.type === "string" && ["array", "object", "unknown"].includes(srcDef.output.type);
+          const c = jsonText ? "compatible" : checkCompatibility(srcDef.output, p.type);
           if (c === "incompatible") {
             problems.push({
               severity: "error",
@@ -129,7 +131,8 @@ export function validateWorkflow(graph: GraphLike, resolve: FunctionResolver): V
       }
       const literal = n.parameters[p.name];
       if (literal !== undefined) {
-        const msg = validateValue(literal, p.type, p.name);
+        const jsonText = def.invocation === "mcp" && p.type.type === "string" && literal !== null && typeof literal === "object";
+        const msg = jsonText ? null : validateValue(literal, p.type, p.name);
         if (msg) problems.push({ severity: "error", code: "INVALID_LITERAL", message: `${def.displayName}: ${msg}`, nodeId: n.id });
         continue;
       }

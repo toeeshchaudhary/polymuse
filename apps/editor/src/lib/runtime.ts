@@ -19,9 +19,13 @@ import {
   graftServiceDefinition,
   hostGraftInvoker,
   nativeFunctions,
-  type McpSession
+  noSystem,
+  type McpSession,
+  type SystemBridge
 } from "@polymuse/integrations";
 import { credentialStore } from "@polymuse/persistence";
+import type { WorkflowValue } from "@polymuse/core";
+import { desktop } from "./desktop";
 
 // Editor runtime: one instance per tab. Owns registries, connections and adapters.
 // React reads it through the zustand stores; it never imports React itself.
@@ -40,8 +44,16 @@ nativeFunctions.forEach((f) => functions.register(f));
 
 const sessions = new Map<string, McpSession>();
 
+/**
+ * Database, HTTP, secret and nested-workflow blocks run in the desktop main process (the same
+ * project system apps and routes use). In a plain browser they explain they need the desktop app.
+ */
+const systemBridge: SystemBridge = desktop
+  ? { call: async (op, args, ctx) => (await desktop!.system.invoke(op, args, { runId: ctx.runId, nodeId: ctx.nodeId })) as WorkflowValue }
+  : noSystem;
+
 export const adapters = {
-  local: new LocalInvocationAdapter(),
+  local: new LocalInvocationAdapter(systemBridge),
   mcp: new McpInvocationAdapter((id) => sessions.get(id)),
   graft: new GraftInvocationAdapter(hostGraftInvoker(host))
 };

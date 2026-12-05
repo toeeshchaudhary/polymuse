@@ -135,7 +135,8 @@ export function encodeToolArguments(
   const out: Record<string, WorkflowValue> = { ...inputs };
   for (const p of def.parameters) {
     const v = out[p.name];
-    if (v !== null && typeof v === "object" && isScalarOnlySchema(p.type)) out[p.name] = JSON.stringify(v);
+    // Untyped slots and text parameters both receive collections as JSON text (gg's wire convention).
+    if (v !== null && typeof v === "object" && (isScalarOnlySchema(p.type) || p.type.type === "string")) out[p.name] = JSON.stringify(v);
   }
   return out;
 }

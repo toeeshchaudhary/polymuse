@@ -10,7 +10,7 @@ await build({
   bundle: true,
   platform: "node",
   format: "esm",
-  target: "node18",
+  target: "node22",
   logLevel: "info",
   banner: {
     js: "#!/usr/bin/env node\nimport { createRequire as __pmRequire } from 'node:module'; const require = __pmRequire(import.meta.url);"

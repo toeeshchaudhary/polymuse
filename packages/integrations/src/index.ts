@@ -5,6 +5,7 @@ export * from "./mcp/adapter";
 export * from "./graft/registry";
 export * from "./graft/adapter";
 export * from "./local/functions";
+export * from "./local/system";
 export * from "./local/adapter";
 export * from "./host/protocol";
 export * from "./host/host-client";

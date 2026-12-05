@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The `polymuse` command: deploy projects to a polymuse-deploy server.",
+  "description": "The `polymuse` command: run a project's workflows locally (serve, run) or deploy it to a polymuse-deploy server.",
   "bin": {
     "polymuse": "dist/cli.js"
   },
@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@polymuse/deploy-client": "workspace:^"
+    "@polymuse/deploy-client": "workspace:^",
+    "@polymuse/runtime": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

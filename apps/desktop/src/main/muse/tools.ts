@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } fr
 import path from "node:path";
 import type { DeployRequest, Deployment, GatewayState, ModuleLanguage, MuseCall, ProjectInfo } from "@polymuse/ide-protocol";
 import { McpConnection, encodeToolArguments, normalizeToolResult, toolToFunction } from "@polymuse/integrations";
-import type { GatewayManager } from "@polymuse/runtime";
+import type { GatewayManager, ProjectRuntime } from "@polymuse/runtime";
 import type { AppProcesses } from "@polymuse/runtime";
 import type { PageReport } from "../page-check";
 import type { WorkflowContract } from "@polymuse/runtime";
@@ -15,8 +15,8 @@ import { APP_TOOLS } from "./app-tools";
 import { LANGUAGES, languageInfo } from "@polymuse/runtime";
 import type { Project } from "../project";
 import type { ToolSpec } from "./model";
-import { parseWorkflowDocument, type WorkflowDocument } from "@polymuse/core";
-import { runHeadless } from "@polymuse/execution-host/src/runtime";
+import { parseWorkflowDocument } from "@polymuse/core";
+import { WORKFLOW_TOOLS } from "./workflow-tools";
 
 /** Original content of every file a turn touched (null = the file did not exist). */
 export class Snapshot {
@@ -45,6 +45,8 @@ export interface ToolContext {
   checkPage(url: string, opts?: { script?: string }): Promise<PageReport>;
   /** Each saved workflow's inputs and outputs, as the workflow API sees them. */
   workflowContracts(): WorkflowContract[];
+  /** The open project's runner, database, secrets and run history. */
+  runtime(): ProjectRuntime | null;
   /** True when Settings → Deploy has a server URL and token. */
   deployReady(): { configured: boolean; url: string };
   /** Deploy one target to the deploy server; resolves when it is live or failed. */
@@ -192,7 +194,25 @@ const TOOLS: ToolDef[] = [
       return {
         ok: true,
         title: `Project info: ${p.manifest.name}, ${modules.length} module${modules.length === 1 ? "" : "s"}`,
-        content: JSON.stringify({ projectOpen: true, name: p.manifest.name, root: p.root, modules, languages: langs }, null, 1)
+        content: JSON.stringify(
+          {
+            projectOpen: true,
+            name: p.manifest.name,
+            root: p.root,
+            modules,
+            workflows: ctx.runtime()?.runner.names() ?? [],
+            databaseTables: (() => {
+              try {
+                return ctx.runtime()?.system.describe().map((t) => t.table) ?? [];
+              } catch (e) {
+                return [`(database problem: ${e instanceof Error ? e.message : e})`];
+              }
+            })(),
+            languages: langs
+          },
+          null,
+          1
+        )
       };
     }
   },
@@ -419,255 +439,6 @@ const TOOLS: ToolDef[] = [
   },
   {
     spec: fn(
-      "save_workflow",
-      "Create or replace a workflow (a graph of functions) in workflows/<name>.polymuse.json and show it on the canvas. Input nodes hold values, function nodes call module functions, output nodes display results. Connect node outputs to function parameters. Check the modules first so every function exists.",
-      {
-        name: str("Workflow name, e.g. payment-risk"),
-        description: str("One plain sentence saying what the workflow does"),
-        nodes: {
-          type: "array",
-          description: "The nodes. Each needs a unique id (short, lowercase).",
-          items: {
-            type: "object",
-            properties: {
-              id: str("Unique node id, e.g. payments"),
-              kind: { type: "string", enum: ["input", "function", "output"] },
-              label: str("Human label shown on the canvas, e.g. Payments"),
-              function: str("For kind=function: module.function, e.g. risk-py.detect_outliers"),
-              type: {
-                type: "string",
-                enum: ["number", "text", "list", "json", "visual", "table", "chart"],
-                description: "For input: number, text, list (of numbers) or json. For output: visual (best default: shows plots/images, labelled charts and tables, switchable), table, chart (plain number list), text or json."
-              },
-              value: { description: "For kind=input: the value it holds" },
-              inputs: { type: "object", description: "For kind=function: fixed values for parameters that are not connected, e.g. {\"threshold\": 2}", additionalProperties: true }
-            },
-            required: ["id", "kind"]
-          }
-        },
-        connections: {
-          type: "array",
-          description: "Wires. from = a node id (its result); to = node.parameter for a function, or just the node id for an output.",
-          items: { type: "object", properties: { from: str("Source node id"), to: str("Target, e.g. flag.values or show") }, required: ["from", "to"] }
-        },
-        app: {
-          type: "object",
-          description:
-            "Optional. Makes the workflow usable as an app: a screen with a form (the input nodes), a Run button and the results (the output nodes). Give it whenever the user asks for an app, a tool or a calculator.",
-          properties: {
-            title: str("App title, e.g. Loan calculator"),
-            description: str("One sentence telling the user what to enter and what they get"),
-            inputs: { type: "array", items: { type: "string" }, description: "Input node ids in form order (default: all, top to bottom)" },
-            outputs: { type: "array", items: { type: "string" }, description: "Output node ids in display order (default: all)" },
-            autoRun: { type: "boolean", description: "Re-run automatically when an input changes. Use for fast, cheap workflows." }
-          }
-        }
-      },
-      ["name", "description", "nodes", "connections"]
-    ),
-    async run(a, ctx) {
-      const p = need(ctx);
-      const name = slug(String(a.name));
-      const rel = `workflows/${name}.polymuse.json`;
-      const nodesIn = (Array.isArray(a.nodes) ? a.nodes : []) as Record<string, unknown>[];
-      const conns = (Array.isArray(a.connections) ? a.connections : []) as { from: string; to: string }[];
-      if (!nodesIn.length) throw new Error("A workflow needs at least one node.");
-      const ids = new Set<string>();
-      const problems: string[] = [];
-      const native = (n: string) => `polymuse.native::${n}`;
-      const INPUT: Record<string, string> = { number: "number_input", text: "text_input", list: "array_input", json: "json_input" };
-      const OUTPUT: Record<string, string> = { visual: "visual_output", image: "visual_output", text: "text_output", json: "json_output", table: "table_output", chart: "chart_output" };
-      const modulesUsed = new Set<string>();
-      const paramsOf = new Map<string, Set<string>>();
-
-      // Discover each referenced module's functions once.
-      const catalog = new Map<string, Map<string, string[]>>();
-      for (const n of nodesIn) {
-        if (n.kind !== "function") continue;
-        const [mod] = String(n.function ?? "").split(".");
-        if (!mod || catalog.has(mod)) continue;
-        try {
-          const st = moduleState(ctx, mod);
-          if (st.status !== "running") {
-            problems.push(`Module ${mod} is ${st.status}; call check_module first.`);
-            continue;
-          }
-          const tools = await withMcp(st.mcpUrl, (c) => c.listTools());
-          catalog.set(mod, new Map(tools.map((t) => [t.name, Object.keys(((t.inputSchema as { properties?: object }) ?? {}).properties ?? {})])));
-        } catch (e) {
-          problems.push(e instanceof Error ? e.message : String(e));
-        }
-      }
-
-      const nodes: WorkflowDocument["nodes"] = [];
-      for (const n of nodesIn) {
-        const id = String(n.id ?? "").trim();
-        if (!id || ids.has(id)) {
-          problems.push(`Node id "${id}" is missing or repeated.`);
-          continue;
-        }
-        ids.add(id);
-        const label = n.label ? String(n.label) : undefined;
-        if (n.kind === "input") {
-          const t = String(n.type ?? (Array.isArray(n.value) ? "list" : typeof n.value === "number" ? "number" : typeof n.value === "string" ? "text" : "json"));
-          if (!INPUT[t]) problems.push(`Input ${id}: type must be number, text, list or json.`);
-          nodes.push({ id, functionId: native(INPUT[t] ?? "json_input"), label, position: { x: 0, y: 0 }, parameters: { value: (n.value ?? null) as never }, config: {} });
-          paramsOf.set(id, new Set());
-        } else if (n.kind === "output") {
-          const t = String(n.type ?? "visual");
-          if (!OUTPUT[t]) problems.push(`Output ${id}: type must be visual, table, chart, text or json.`);
-          nodes.push({ id, functionId: native(OUTPUT[t] ?? "json_output"), label, position: { x: 0, y: 0 }, parameters: {}, config: {} });
-          paramsOf.set(id, new Set(["value"]));
-        } else if (n.kind === "function") {
-          const [mod, fnName] = String(n.function ?? "").split(".");
-          if (!mod || !fnName) {
-            problems.push(`Function node ${id}: "function" must be module.function.`);
-            continue;
-          }
-          const fns = catalog.get(mod);
-          const params = fns?.get(fnName);
-          if (fns && !params) problems.push(`Function node ${id}: ${mod} has no function ${fnName}. It has: ${[...fns.keys()].join(", ")}.`);
-          const inputs = (n.inputs && typeof n.inputs === "object" ? n.inputs : {}) as Record<string, never>;
-          for (const k of Object.keys(inputs)) if (params && !params.includes(k)) problems.push(`Function node ${id}: ${fnName} has no parameter "${k}" (it has ${params.join(", ") || "none"}).`);
-          modulesUsed.add(mod);
-          nodes.push({ id, functionId: `mod:${mod}::${fnName}`, label, position: { x: 0, y: 0 }, parameters: inputs, config: {} });
-          paramsOf.set(id, new Set(params ?? Object.keys(inputs)));
-        } else problems.push(`Node ${id}: kind must be input, function or output.`);
-      }
-
-      const edges: WorkflowDocument["edges"] = [];
-      conns.forEach((c, i) => {
-        const from = String(c.from ?? "").split(".")[0];
-        const [toNode, toParamRaw] = String(c.to ?? "").split(".");
-        const target = nodes.find((n) => n.id === toNode);
-        const toParam = toParamRaw ?? (target?.functionId.startsWith("polymuse.native::") ? "value" : "");
-        if (!ids.has(from)) problems.push(`Connection ${i + 1}: no node "${from}".`);
-        if (!target) problems.push(`Connection ${i + 1}: no node "${toNode}".`);
-        else if (!toParam) problems.push(`Connection ${i + 1}: say which parameter of ${toNode} to feed, e.g. ${toNode}.values.`);
-        else if (paramsOf.get(toNode)?.size && !paramsOf.get(toNode)!.has(toParam)) problems.push(`Connection ${i + 1}: ${toNode} has no parameter "${toParam}".`);
-        edges.push({ id: `e${i + 1}`, sourceNodeId: from, sourceOutput: "result", targetNodeId: toNode, targetParameter: toParam });
-      });
-
-      // Layout: columns by longest path from the inputs, rows in declaration order.
-      const depth = new Map<string, number>(nodes.map((n) => [n.id, 0]));
-      for (let k = 0; k <= nodes.length; k++)
-        for (const e of edges) depth.set(e.targetNodeId, Math.max(depth.get(e.targetNodeId) ?? 0, (depth.get(e.sourceNodeId) ?? 0) + 1));
-      if ([...depth.values()].some((d) => d > nodes.length)) problems.push("The connections form a loop; a workflow must flow one way.");
-      // Charts, plots and tables grow once a run fills them; leave room so they don't cover the next node.
-      const tall = new Set(["visual_output", "chart_output", "table_output"].map(native));
-      const nextY = new Map<number, number>();
-      for (const n of nodes) {
-        const d = Math.min(depth.get(n.id) ?? 0, 50);
-        const y = nextY.get(d) ?? 0;
-        nextY.set(d, y + (tall.has(n.functionId) ? 420 : 200));
-        n.position = { x: d * 340, y };
-      }
-      // The app screen: which inputs and outputs it shows, in what order.
-      let app: WorkflowDocument["app"];
-      if (a.app && typeof a.app === "object" && !Array.isArray(a.app)) {
-        const raw = a.app as Record<string, unknown>;
-        const kindOf = (id: string) => nodesIn.find((n) => String(n.id) === id)?.kind;
-        const ids = (v: unknown, kind: "input" | "output") => {
-          if (!Array.isArray(v)) return undefined;
-          const list = v.map(String);
-          for (const id of list) if (kindOf(id) !== kind) problems.push(`app.${kind}s: "${id}" is not an ${kind} node.`);
-          return list;
-        };
-        app = {
-          title: raw.title ? String(raw.title) : undefined,
-          description: raw.description ? String(raw.description) : undefined,
-          inputs: ids(raw.inputs, "input"),
-          outputs: ids(raw.outputs, "output"),
-          autoRun: raw.autoRun === true ? true : undefined
-        };
-        if (!nodesIn.some((n) => n.kind === "output")) problems.push("An app needs at least one output node to show results.");
-      }
-      if (problems.length) throw new Error(`The workflow was not saved:\n- ${problems.join("\n- ")}`);
-
-      const now = new Date().toISOString();
-      let existing: Partial<WorkflowDocument> = {};
-      try {
-        existing = JSON.parse(await p.read(rel)) as WorkflowDocument;
-      } catch {
-        /* new workflow */
-      }
-      const doc = {
-        schemaVersion: 1 as const,
-        id: existing.id ?? `wf_${name.replace(/-/g, "_")}`,
-        name,
-        description: String(a.description ?? ""),
-        ...(app ? { app } : {}),
-        services: [...modulesUsed].map((m) => ({
-          id: `mod:${m}`,
-          name: m,
-          language: (p.module(m)?.language ?? "unknown") as never,
-          integration: "mcp" as const,
-          endpoint: "http://127.0.0.1:0/mcp",
-          enabled: true,
-          createdAt: now,
-          updatedAt: now
-        })),
-        nodes,
-        edges,
-        viewport: { x: 40, y: 40, zoom: 0.8 },
-        createdAt: existing.createdAt ?? now,
-        updatedAt: now
-      };
-      const parsed = parseWorkflowDocument(doc);
-      if (!parsed.ok) throw new Error(`The workflow was not saved: ${parsed.issues.join("; ")}`);
-      if (ctx.autonomy() === "ask" && !(await ctx.approve(`Save workflow ${rel}?`))) throw new Error("The user declined this write.");
-      ctx.snapshot.record(p.resolve(rel));
-      await p.write(rel, JSON.stringify(doc, null, 2) + "\n");
-      ctx.open({ kind: "workflow", path: rel });
-      return {
-        ok: true,
-        title: `Saved workflow ${name}: ${nodes.length} nodes, ${edges.length} connections`,
-        content: `Saved ${rel} and opened it on the canvas. Now call run_workflow to prove it works${app ? ", then open_app to show the user the app" : ""}.`
-      };
-    }
-  },
-  {
-    spec: fn("run_workflow", "Run a saved workflow against the real Gateways and report every node's result or error.", { name: str("Workflow name") }, ["name"]),
-    async run(a, ctx) {
-      const p = need(ctx);
-      const rel = `workflows/${slug(String(a.name))}.polymuse.json`;
-      const parsed = parseWorkflowDocument(JSON.parse(await p.read(rel)));
-      if (!parsed.ok) throw new Error(`${rel} is not a valid workflow: ${parsed.issues[0]}`);
-      const doc = parsed.document;
-      const endpoints: Record<string, string> = {};
-      for (const s of doc.services) {
-        const m = s.id.startsWith("mod:") ? s.id.slice(4) : null;
-        if (!m) continue;
-        const st = await settle(ctx, m, 120_000);
-        if (st.status !== "running") throw new Error(`Module ${m} is ${st.status}; fix it with check_module first. ${st.error ?? ""}`);
-        endpoints[s.id] = st.mcpUrl;
-      }
-      const errors: string[] = [];
-      const run = await runHeadless(doc, {
-        baseDir: p.root,
-        endpoints,
-        onEvent: (e) => {
-          if (e.type === "log" && e.level === "error") errors.push(e.message);
-        }
-      });
-      const lines = doc.nodes.map((n) => {
-        const r = run.results.find((x) => x.nodeId === n.id);
-        const label = n.label ?? n.id;
-        if (!r) return `${label}: not run`;
-        if (r.status === "success") return `${label}: ${clip(forModel(r.output), 300)}`;
-        return `${label}: ${r.status}${r.error ? ` (${r.error.message})` : ""}`;
-      });
-      const ok = run.status === "success";
-      return {
-        ok,
-        title: `Ran ${doc.name}: ${ok ? "succeeded" : run.status}`,
-        content: `Run ${run.status}.\n${lines.join("\n")}${errors.length ? `\nErrors:\n${errors.slice(0, 10).join("\n")}` : ""}`,
-        detail: lines.join("\n")
-      };
-    }
-  },
-  {
-    spec: fn(
       "open_app",
       "Show a saved workflow to the user as an app (its form, a Run button and the results) and run it once. Call it after run_workflow succeeded, for workflows saved with an app block.",
       { name: str("Workflow name") },
@@ -705,7 +476,7 @@ const TOOLS: ToolDef[] = [
   }
 ];
 
-TOOLS.push(...(APP_TOOLS as ToolDef[]));
+TOOLS.push(...(WORKFLOW_TOOLS as ToolDef[]), ...(APP_TOOLS as ToolDef[]));
 export const toolSpecs: ToolSpec[] = TOOLS.map((t) => t.spec);
 
 /** Checks arguments against the tool's declared required fields and primitive types. */

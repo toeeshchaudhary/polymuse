@@ -69,10 +69,12 @@ Markdown files directly (`home/lib/docs.ts`), so these documents are already par
 - [`../apps/editor`](../apps/editor) — React editor.
 - [`../apps/execution-host`](../apps/execution-host) — generic WebSocket bridge and CLI.
 - [`../packages/runtime`](../packages/runtime) — Electron-free lifecycle (module builds, gateways,
-  app processes, workflow API) shared by the desktop and the deploy server (planned).
+  app processes, workflow runner, project database/secrets/HTTP, workflow API) shared by the
+  desktop, the CLI and the deploy server.
 - [`../packages/deploy-client`](../packages/deploy-client) — bundle packing and the deploy-server
   HTTP/SSE client, shared by the desktop and the CLI (planned).
-- [`../packages/cli`](../packages/cli) — the `polymuse` command (planned, see [`DEPLOY.md`](DEPLOY.md)).
+- [`../packages/cli`](../packages/cli) — the `polymuse` command: `serve` and `run` workflows
+  locally, `deploy` to a server (see [`DEPLOY.md`](DEPLOY.md) §7).
 - [`../services/deploy-server`](../services/deploy-server) — the deploy server container: build,
   run, route by subdomain, dashboard (planned, see [`DEPLOY.md`](DEPLOY.md)).
 - [`../services/python-analytics/README.md`](../services/python-analytics/README.md),

@@ -175,8 +175,11 @@ env PORT=<internal port> DATA_DIR=/data/apps/<slug>/data NODE_ENV=production
 ```
 
 Then the same sequence the desktop uses (`packages/runtime`):
-one `gg` per module → wait for MCP → workflow sidecar (`WorkflowApi` over the release's
-workflows) → the app's `start` command. Health is polled on `health` (default `/`) for 60 s.
+one `gg` per module → wait for MCP → a `ProjectRuntime` over the release (database in the
+deployment's data dir, secrets from the deployment's own `--env` values only, never the
+server's environment; Schedule blocks fire; no generated clients are written) with the
+workflow sidecar (`WorkflowApi`) in front of it → the app's `start` command. Health is polled
+on `health` (default `/`) for 60 s.
 
 Internal ports are allocated from 41000 upward and never published. `runner.ts` keeps logs in
 memory (last 2 000 lines) and in `/data/apps/<slug>/logs/current.log`, restarts a crashed app
@@ -190,6 +193,9 @@ Releases are kept: last 5 per app, older deleted with their build output.
 `router.ts` on `0.0.0.0:8787`:
 
 - `Host: <slug>.localhost` / `<slug>.toeesh.gay` → proxy to that app's internal port.
+- Workflow deployments (no app): `/` is the form page, `/workflows/*` the workflow API, and
+  `/api/*` is served by the deployment's HTTP-route blocks (proxied to the sidecar's
+  `/routes/*`). App deployments reach their routes through the app's own server.
 - Bare host (`localhost:8787`, `deploy.toeesh.gay`) → dashboard.
 - Unknown subdomain → 404 "No app called `<slug>`."
 - `GET /__pm/health` on any host → JSON, for the app console.
@@ -231,7 +237,16 @@ App URL format: `https://<slug>.toeesh.gay`. Slug = app name, lowercased, dashes
 ## 7. CLI
 
 `packages/cli`, bin `polymuse`, no Electron. It uses `packages/deploy-client` (packing + HTTP),
-shared with the desktop app.
+shared with the desktop app, and `packages/runtime` to run workflows locally:
+
+```
+polymuse serve [path] [--port 7171]     # workflow API, HTTP routes, schedules; watches workflows/ and apps/
+polymuse run <workflow> [path] [--input name=value]… [--json]
+```
+
+`serve` writes `.polymuse/serve.json` (URL + token; the folder ignores itself in git) so an app
+started with `npm run dev` finds the workflows without the desktop app, and removes it on exit.
+`POLYMUSE_TOKEN` fixes the token. `gg` is only needed when a workflow uses module functions.
 
 ```
 polymuse login --url http://localhost:8787 --token <token>

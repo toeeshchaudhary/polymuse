@@ -1,6 +1,8 @@
 /**
- * polymuse — deploy projects to a `polymuse-deploy` server.
+ * polymuse — run a project's workflows locally, or deploy it to a `polymuse-deploy` server.
  *
+ *   polymuse serve [path]            workflow API, HTTP routes and schedules on this machine
+ *   polymuse run <workflow> [path]   run one workflow once
  *   polymuse login --url http://localhost:8787 --token …
  *   polymuse deploy
  *   polymuse list | status | logs | open | stop | start | restart | rollback | remove
@@ -22,6 +24,7 @@ import {
   type DeployTarget,
   type TargetCandidate
 } from "@polymuse/deploy-client";
+import { run as runWorkflow, serve } from "./local";
 
 const VERSION = "0.1.0";
 const TTY = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
@@ -36,7 +39,10 @@ const C = {
 
 class UsageError extends Error {}
 
-const USAGE = `polymuse ${VERSION} — deploy to a polymuse-deploy server
+const USAGE = `polymuse ${VERSION} — run workflows locally, or deploy to a polymuse-deploy server
+
+  polymuse serve [path] [--port 7171]            workflow API, HTTP routes and schedules
+  polymuse run <workflow> [path] [--input k=v]   run a workflow once (--json for JSON)
 
   polymuse login --url <url> --token <token>     save the server and token
   polymuse config                                show what is configured
@@ -441,6 +447,8 @@ async function main() {
   const { cmd, args, flags } = parse(process.argv.slice(2));
   if (flags.version || flags.v) return void console.log(VERSION);
   if (cmd === "help" || flags.help || flags.h) return void console.log(USAGE);
+  if (cmd === "serve") return serve(flags, args);
+  if (cmd === "run") return runWorkflow(flags, args, process.argv.slice(2));
   if (cmd === "login") return login(flags);
   if (cmd === "config") return showConfig();
   if (cmd === "deploy") return deploy(flags, args);
