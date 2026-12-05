@@ -36,7 +36,18 @@ try {
   await win.keyboard.press("Enter");
   const t0 = Date.now();
   await win.waitForTimeout(1500);
-  while (Date.now() - t0 < 600_000 && (await win.evaluate(() => window.polymuse.muse.history())).busy) await win.waitForTimeout(1000);
+  const approved = new Set();
+  while (Date.now() - t0 < 600_000) {
+    const cur = await win.evaluate(() => window.polymuse.muse.history());
+    if (!cur.busy) break;
+    // Commands need approval by design: approve them here and log what was approved.
+    for (const i of cur.items.filter((x) => x.kind === "approval" && x.status === "pending" && !approved.has(x.id))) {
+      approved.add(i.id);
+      console.log(`  approving: ${String(i.message).replace(/\s+/g, " ").slice(0, 160)}`);
+      await win.evaluate((id) => window.polymuse.muse.approve(id, true), i.id);
+    }
+    await win.waitForTimeout(1000);
+  }
   const h = await win.evaluate(() => window.polymuse.muse.history());
   console.log(`turn finished in ${((Date.now() - t0) / 1000).toFixed(1)}s, busy=${h.busy}`);
   const tools = h.items.filter((i) => i.kind === "tool");
