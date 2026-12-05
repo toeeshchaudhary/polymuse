@@ -33,7 +33,7 @@ jobs:
         working-directory: apps/desktop
         run: |
           ELECTRON_VERSION=$(node -p "require('electron/package.json').version")
-          npx --yes @electron/rebuild -f -w node-pty -v "$ELECTRON_VERSION" --module-dir .
+          npx --yes -p @electron/rebuild electron-rebuild -f -w node-pty -v "$ELECTRON_VERSION" --module-dir .
           find . -path '*node-pty*' -name pty.node -not -path './dist-installer/*' | head
 
       - name: Package AppImage
