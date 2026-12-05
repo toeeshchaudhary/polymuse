@@ -1,0 +1,7 @@
+{
+  "name": "polymuse-transformations",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Polymuse demo TypeScript business logic, hosted by Graftcode Gateway",
+  "main": "dist/transformations.js"
+}
