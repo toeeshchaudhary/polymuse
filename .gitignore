@@ -1,0 +1,39 @@
+node_modules/
+dist/
+build/
+coverage/
+test-results/
+playwright-report/
+
+.env
+.env.*
+!.env.example
+
+*.key
+*.pem
+*.p12
+
+credentials.json
+secrets/
+private-config/
+# real graft config may point at private registries; the example + dev configs are committed
+apps/execution-host/graft.config.json
+graftcode-config.json
+graftcode-config.yaml
+
+.venv/
+__pycache__/
+*.pyc
+
+.DS_Store
+*.tmp.*
+
+# electron-builder output
+apps/desktop/dist-installer/
+apps/desktop/release/
+apps/desktop/out-installer/
+apps/desktop/dist-installer*/
+
+# local scratch + personal tooling
+.gg-run/
+.claude/
