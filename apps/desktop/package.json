@@ -79,7 +79,8 @@
       ],
       "category": "Development",
       "icon": "build/icon.png",
-      "artifactName": "Polymuse-${version}.${ext}"
+      "artifactName": "Polymuse-${version}.${ext}",
+      "executableName": "polymuse"
     },
     "npmRebuild": false
   },

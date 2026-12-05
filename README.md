@@ -89,13 +89,36 @@ pnpm run-workflow examples/transaction-analysis.json
 - **IDE basics.** Monaco code editor with tabs, file explorer, integrated terminal (node-pty), Gateway output,
   run trace, problems, command palette (Ctrl+K), resizable panes, keyboard-first.
 
+### Muse, the built-in agent
+
+Describe what you want ("a web app that scores payments with my transaction-analysis workflow") and Muse
+writes modules, wires workflows, runs them on the real Gateways and reports back. It shows a diff of every
+change and can undo a whole turn. Muse speaks to any OpenAI-compatible endpoint: open its settings, choose
+a preset (or *Custom*), and enter the base URL, model and API key. The key is stored with Electron
+`safeStorage`, never in a project file.
+
+### Workflows as an app's back end
+
+Muse can build full-stack apps (React + Express + SQLite) under `apps/<name>/`. An app calls a workflow with
+`runWorkflow("transaction-analysis", { values })` through its `/api/workflows` route, so the canvas is the
+back end. Each call appears in the run trace, and the Preview tab shows the app next to your code.
+
+### Output you can read
+
+Any value renders as an image, an interactive Plotly chart, a table or JSON, in output nodes, the inspector
+and Muse's tool calls. A Python function that returns `fig.to_json()` draws an interactive plot.
+
 ```bash
 pnpm --filter @polymuse/editor build     # renderer
 pnpm --filter @polymuse/desktop build    # main + preload
 pnpm --filter @polymuse/desktop start    # opens the IDE; "Open the sample project" to try it
 pnpm --filter @polymuse/desktop dist     # Windows installer (NSIS) in apps/desktop/release/
-pnpm --filter @polymuse/desktop dist:linux   # AppImage + tar.gz (build on Linux; node-pty is native)
-node apps/desktop/scripts/smoke.mjs      # real-gg smoke test of the packaged flow (needs gg)
+pnpm --filter @polymuse/desktop dist:linux   # AppImage + tar.gz (build on Linux; node-pty is native).
+                                             # CI builds one too: Actions > Linux AppImage > Run workflow
+node apps/desktop/scripts/smoke.mjs                   # real-gg smoke test: sample, gateways, run, code tab, terminal, 5 languages
+node apps/desktop/scripts/muse-smoke.mjs              # Muse against a scripted mock model (no key needed)
+node apps/desktop/scripts/fullstack-smoke.mjs         # Muse builds, runs and previews a full-stack app (needs network)
+node apps/desktop/scripts/workflow-backend-smoke.mjs  # an app whose back end is a workflow
 ```
 
 | Shortcut | |
@@ -136,7 +159,7 @@ e2e/                   Playwright suite (starts gateways, host, editor)
 ## Tests
 
 ```bash
-pnpm test        # 38 unit/integration tests: validator, scheduler, resolver, executor, normalisers, wire convention, persistence
+pnpm test        # 48 unit/integration tests: validator, scheduler, resolver, executor, normalisers, wire convention, persistence
 pnpm e2e         # 6 Playwright flows: discover+run, inspector, drag/connect/undo, gateway failure, export/import, reload
 pnpm typecheck
 ```
