@@ -1,0 +1,36 @@
+import GuideIndex from "@/components/GuideIndex";
+import { guide, guideIndex } from "./sections";
+
+export const metadata = {
+  title: "Documentation",
+  description:
+    "Install Polymuse, run the sample project, expose your own function and read the runtime requirements for all seven languages.",
+  alternates: { canonical: "/guide" }
+};
+
+export default function Guide() {
+  return (
+    <div className="docs-layout">
+      <GuideIndex groups={guideIndex} />
+      <article className="manual">
+        <header className="manual-head">
+          <h1>Workflows in Polymuse</h1>
+          <p>
+            Install the desktop app, run the supplied project, then add a function of your own. The sample uses Python
+            for statistics and TypeScript for reporting.
+          </p>
+        </header>
+        {guide.flatMap(({ sections }) =>
+          sections.map(({ id, title, body }) => (
+            <section key={id} id={id} aria-labelledby={`${id}-h`}>
+              <h2 id={`${id}-h`}>
+                <a href={`#${id}`}>{title}</a>
+              </h2>
+              {body}
+            </section>
+          ))
+        )}
+      </article>
+    </div>
+  );
+}
