@@ -1,0 +1,12 @@
+{
+  "name": "polymuse-pitch",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Generator for the Polymuse hackathon pitch deck",
+  "scripts": {
+    "build": "node build-deck.cjs"
+  },
+  "dependencies": {
+    "pptxgenjs": "^4.0.1"
+  }
+}
