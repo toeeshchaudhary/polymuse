@@ -2,9 +2,10 @@
 # Build context is the repository root (it needs packages/runtime).
 FROM node:22-bookworm-slim AS build
 WORKDIR /repo
+COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 COPY . .
-RUN corepack enable && pnpm install --frozen-lockfile
-RUN pnpm --filter @polymuse/deploy-server build
+RUN bun install --frozen-lockfile
+RUN bun run --filter @polymuse/deploy-server build
 
 FROM node:22-bookworm-slim
 

@@ -110,8 +110,8 @@ A pull request that changes one of these must update the matching document:
 
 - Graftcode Gateway **1.5.2**, all seven language templates verified end to end by
   `node apps/desktop/scripts/smoke.mjs`.
-- Engine, schema, discovery, wire convention and persistence covered by `pnpm test`.
-- Browser flows covered by `pnpm e2e`.
+- Engine, schema, discovery, wire convention and persistence covered by `bun run test`.
+- Browser flows covered by `bun e2e`.
 - Muse loop covered by `node apps/desktop/scripts/muse-smoke.mjs` (scripted model, no key).
 - Full-stack and workflow-backend Muse paths covered by the matching desktop smoke scripts.
 

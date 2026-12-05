@@ -1,7 +1,7 @@
 /**
  * Run a saved Polymuse workflow from the terminal. No browser, no LLM.
  *
- *   pnpm run-workflow examples/transaction-analysis.json [--graft-config path] [--mcp svc-python=http://…]
+ *   bun run-workflow examples/transaction-analysis.json [--graft-config path] [--mcp svc-python=http://…]
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

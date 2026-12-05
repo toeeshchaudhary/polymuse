@@ -499,7 +499,7 @@ export const guide: GuideGroup[] = [
               <li>The optional <code>app</code> block chooses which nodes appear in App view and whether it auto-runs.</li>
             </ul>
             <p>
-              Run a file without a browser: <code>pnpm run-workflow workflows/risk-check.polymuse.json</code>. Add{" "}
+              Run a file without a browser: <code>bun run-workflow workflows/risk-check.polymuse.json</code>. Add{" "}
               <code>--mcp svc-risk=http://localhost:8101/mcp</code> to override an endpoint. The command exits non-zero
               when the run is not a success.
             </p>

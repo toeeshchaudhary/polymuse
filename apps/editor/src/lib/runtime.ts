@@ -104,7 +104,7 @@ function hint(message: string, def: ServiceDefinition): string {
   if (modeOf(def) === "direct" && /fetch|network|cors/i.test(message)) {
     return `${message}. Direct mode needs Gateway CORS (--corsConfig); or switch to "via host".`;
   }
-  if (/HOST_UNAVAILABLE|not reachable/i.test(message)) return `${message}. Start it with: pnpm host`;
+  if (/HOST_UNAVAILABLE|not reachable/i.test(message)) return `${message}. Start it with: bun host`;
   return message;
 }
 

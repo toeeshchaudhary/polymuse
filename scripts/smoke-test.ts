@@ -3,9 +3,9 @@
  *
  *   TypeScript script → Python via Graftcode MCP → number → TypeScript via generated Graft → expected result
  *
- *   pnpm smoke
+ *   bun smoke
  *   POLYMUSE_PYTHON_MCP_URL=http://localhost:8101/mcp POLYMUSE_NODEJS_MCP_URL=http://localhost:8102/mcp \
- *   POLYMUSE_GRAFT_CONFIG=apps/execution-host/graft.config.json pnpm smoke
+ *   POLYMUSE_GRAFT_CONFIG=apps/execution-host/graft.config.json bun smoke
  */
 import path from "node:path";
 import { existsSync } from "node:fs";

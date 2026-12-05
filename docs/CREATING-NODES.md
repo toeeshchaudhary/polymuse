@@ -130,7 +130,7 @@ node; drag a fresh node from the library to replace it.
 
 ## 2. Add a node in the browser / repository workspace
 
-The repository's demo modules are ordinary files. This path is useful when running `pnpm dev`
+The repository's demo modules are ordinary files. This path is useful when running `bun dev`
 instead of the desktop app.
 
 1. Edit `services/python-analytics/analytics.py` or
@@ -146,7 +146,7 @@ instead of the desktop app.
    Rebuild TypeScript before starting it when its source changed:
 
    ```bash
-   pnpm --filter polymuse-transformations build
+   bun run --filter polymuse-transformations build
    ```
 
 3. In Polymuse, hover the service in **Connections / Services** and choose **↻ Refresh**.
@@ -276,9 +276,9 @@ Rules that matter when hand-writing a document:
 Run it headlessly with the same engine:
 
 ```bash
-pnpm run-workflow workflows/risk-check.polymuse.json
+bun run-workflow workflows/risk-check.polymuse.json
 # Override a service endpoint without editing the file:
-pnpm run-workflow workflows/risk-check.polymuse.json --mcp svc-risk=http://localhost:8101/mcp
+bun run-workflow workflows/risk-check.polymuse.json --mcp svc-risk=http://localhost:8101/mcp
 ```
 
 The CLI connects every MCP service, loads configured Grafts, executes the DAG and prints output
@@ -294,7 +294,7 @@ Hypertube or want to demonstrate the transport mix.
 2. Install that package in `apps/execution-host/`.
 3. Copy `apps/execution-host/graft.config.example.json` to `graft.config.json`, then fill in the
    package name, export, `GraftConfig` values and methods **from Vision**.
-4. Start the host (`pnpm host`). Its services appear in Polymuse as Graft services.
+4. Start the host (`bun host`). Its services appear in Polymuse as Graft services.
 
 Graft nodes are called positionally in parameter order. A Graft cannot expose a method that the
 configured export does not contain. If anything is wrong with the package, the MCP services still

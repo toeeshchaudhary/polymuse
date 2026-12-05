@@ -4,15 +4,22 @@
   "version": "0.1.0",
   "description": "Different languages. One canvas. Visual polyglot programming powered by Graftcode.",
   "type": "module",
-  "packageManager": "pnpm@10.0.0",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "services/typescript-transforms",
+    "services/dev-gateway",
+    "services/deploy-server"
+  ],
   "scripts": {
-    "setup": "pnpm install && pnpm --filter polymuse-transformations build",
-    "dev": "pnpm --filter @polymuse/editor dev",
-    "host": "pnpm --filter @polymuse/execution-host start",
-    "host:dev": "pnpm --filter @polymuse/execution-host start:dev",
+    "setup": "bun install && bun run --filter polymuse-transformations build",
+    "dev": "bun run --filter @polymuse/editor dev",
+    "host": "bun run --filter @polymuse/execution-host start",
+    "host:dev": "bun run --filter @polymuse/execution-host start:dev",
     "dev:shims": "tsx scripts/start-dev-shims.ts",
-    "build": "pnpm --filter polymuse-transformations build && pnpm --filter @polymuse/editor build",
-    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "bun run --filter polymuse-transformations build && bun run --filter @polymuse/editor build",
+    "typecheck": "bun run --filter '*' typecheck",
     "test": "vitest run",
     "e2e": "playwright test",
     "smoke": "tsx scripts/smoke-test.ts",
@@ -30,11 +37,9 @@
     "@polymuse/core": "workspace:^",
     "@polymuse/integrations": "workspace:^"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "electron",
-      "esbuild",
-      "node-pty"
-    ]
-  }
+  "trustedDependencies": [
+    "electron",
+    "esbuild",
+    "node-pty"
+  ]
 }

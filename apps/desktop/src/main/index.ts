@@ -425,7 +425,7 @@ app.whenReady().then(async () => {
     }
   }
   if (!existsSync(rendererDir) && !DEV_URL) {
-    dialog.showErrorBox("Polymuse", `The editor build is missing at ${rendererDir}. Run: pnpm --filter @polymuse/editor build`);
+    dialog.showErrorBox("Polymuse", `The editor build is missing at ${rendererDir}. Run: bun run --filter @polymuse/editor build`);
   }
   await createWindow();
 });

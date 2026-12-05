@@ -15,8 +15,8 @@ export default defineConfig({
       reuseExistingServer: true,
       timeout: 120_000
     },
-    { command: "pnpm exec tsx services/dev-gateway/ts_shim.ts --package services/typescript-transforms --port 8102", port: 8102, reuseExistingServer: true },
-    { command: "pnpm --filter @polymuse/execution-host start:dev", port: 7077, reuseExistingServer: true },
-    { command: "pnpm --filter @polymuse/editor dev", port: 5173, reuseExistingServer: true }
+    { command: "bun x tsx services/dev-gateway/ts_shim.ts --package services/typescript-transforms --port 8102", port: 8102, reuseExistingServer: true },
+    { command: "bun run --filter @polymuse/execution-host start:dev", port: 7077, reuseExistingServer: true },
+    { command: "bun run --filter @polymuse/editor dev", port: 5173, reuseExistingServer: true }
   ]
 });

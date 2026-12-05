@@ -2,8 +2,8 @@
  * CLI entry for the Polymuse execution host (see host.ts). The desktop app embeds the
  * same host in-process instead.
  *
- *   pnpm host                       # ws://127.0.0.1:7077
- *   pnpm host:dev                   # with the DEV graft stand-in config
+ *   bun host                       # ws://127.0.0.1:7077
+ *   bun host:dev                   # with the DEV graft stand-in config
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";

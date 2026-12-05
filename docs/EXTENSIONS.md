@@ -42,5 +42,5 @@ Only the Electron main process performs network and disk work. Registry response
 ## Tests
 
 - `apps/desktop/tests/extensions.test.ts` covers JSONC parsing, ZIP validation, manifest classification, theme/snippet resolution and manager lifecycle (install, enable/disable, update, rollback, restart, uninstall, failed update).
-- `pnpm --filter @polymuse/desktop typecheck`, `pnpm --filter @polymuse/editor typecheck`, `pnpm test`.
+- `bun run --filter @polymuse/desktop typecheck`, `bun run --filter @polymuse/editor typecheck`, `bun run test`.
 - UI verification uses Playwright's Electron driver against a temporary `--user-data-dir`; it exercises the live Open VSX API, so it needs network access.

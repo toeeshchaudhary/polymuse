@@ -1,7 +1,0 @@
-packages:
-  - "apps/*"
-  - "packages/*"
-  - "services/typescript-transforms"
-  - "services/dev-gateway"
-  - "services/deploy-server"
-  - "services/python-analytics"

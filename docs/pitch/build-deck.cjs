@@ -6,8 +6,8 @@
  * dots no larger than 8px, Segoe UI for prose and a mono face for anything the
  * machine owns. No shadows, no gradients, no glow.
  *
- *   pnpm --dir docs/pitch install      # once
- *   pnpm --dir docs/pitch build        # writes Polymuse-pitch.pptx
+ *   cd docs/pitch && bun install          # once
+ *   cd docs/pitch && bun run build        # writes Polymuse-pitch.pptx
  */
 const pptxgen = require("pptxgenjs");
 

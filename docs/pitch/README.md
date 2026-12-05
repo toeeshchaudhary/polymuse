@@ -5,8 +5,8 @@ optional slides. It is generated, so edit the source rather than the
 slides.
 
 ```bash
-pnpm install     # once, in this folder
-pnpm build       # writes Polymuse-pitch.pptx
+bun install     # once, in this folder
+bun run build   # writes Polymuse-pitch.pptx
 ```
 
 `build-deck.cjs` carries every slide and its speaker notes. `SPEAKER-NOTES.md`

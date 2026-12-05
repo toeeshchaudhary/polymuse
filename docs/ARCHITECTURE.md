@@ -98,7 +98,7 @@ Renderer = apps/editor, served from polymuse://app
   Muse writes the same project files, workflows and app folders through the same IPC services.
 ```
 
-The renderer still runs in a plain browser (`pnpm dev`); desktop-only views (Explorer, Workflows, Output,
+The renderer still runs in a plain browser (`bun dev`); desktop-only views (Explorer, Workflows, Output,
 Terminal, Preview, Extensions) hide themselves when `window.polymuse` is absent.
 
 ## Documentation map

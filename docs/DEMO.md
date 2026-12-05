@@ -5,9 +5,9 @@
 ```bash
 export GC_PROJECT_KEY=...            # stable URLs
 ./scripts/start-services.sh          # both Gateways
-pnpm smoke                           # must be all green
-pnpm host                            # execution host
-pnpm dev                             # editor → open http://127.0.0.1:5173, load "Transaction analysis"
+bun smoke                           # must be all green
+bun host                            # execution host
+bun dev                             # editor → open http://127.0.0.1:5173, load "Transaction analysis"
 ```
 
 Do 10 consecutive runs (Ctrl+Enter) to confirm it's stable. Keep `services/python-analytics/analytics.py`
@@ -53,8 +53,8 @@ re-discovers by itself.
 
 ## If something breaks
 
-- Graft hop fails → `pnpm host:dev` is **not** acceptable for judging. Instead swap the 3 Graft nodes for the
+- Graft hop fails → `bun host:dev` is **not** acceptable for judging. Instead swap the 3 Graft nodes for the
   same-named MCP nodes and say so honestly.
-- Browser can't reach the host → services are set to "via host"; start `pnpm host`.
+- Browser can't reach the host → services are set to "via host"; start `bun host`.
 - Tool names differ from the template → nodes re-bind automatically by method name; if one stays
   UNRESOLVED, drag the node in fresh from the library.

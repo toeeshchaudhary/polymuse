@@ -28,11 +28,11 @@ Native source code → Graftcode Gateway → callable functions → Polymuse nod
 
 ## Quick start
 
-Requirements: Node 22+, pnpm, Python 3.11+, [uv](https://docs.astral.sh/uv/) and, for the real path, Graftcode Gateway `gg`
+Requirements: Node 22+, [Bun](https://bun.sh) 1.4+, Python 3.11+, [uv](https://docs.astral.sh/uv/) and, for the real path, Graftcode Gateway `gg`
 ([releases](https://github.com/grft-dev/graftcode-gateway/releases)).
 
 ```bash
-pnpm setup                       # install + build the TS module
+bun setup                       # install + build the TS module
 ```
 
 **1. Host the modules with Graftcode** (pick one)
@@ -47,13 +47,13 @@ export GC_PROJECT_KEY=...        # from the Graftcode portal: stable URLs. Never
 | `services/python-analytics` | http://localhost:8101/mcp | ws://localhost:8001/ws | http://localhost:8001/GV |
 | `services/typescript-transforms` | http://localhost:8102/mcp | ws://localhost:8002/ws | http://localhost:8002/GV |
 
-No `gg` on this machine? `pnpm dev:shims` starts **dev stand-ins** on the same ports. They reflect the same
+No `gg` on this machine? `bun dev:shims` starts **dev stand-ins** on the same ports. They reflect the same
 modules into MCP so you can work on Polymuse itself. They are clearly labelled and are *not* Graftcode.
 
 **2. Verify the integration chain** (PRD §21.4): run this before trusting the UI.
 
 ```bash
-pnpm smoke
+bun smoke
 #  ✓ Python calculate_average([100,200,300]) = 200          (Graftcode MCP)
 #  ✓ Graft calculateRiskScore(2, 8) = 25 → classifyRisk = HIGH (generated Graft)
 #  ✓ TypeScript formatCurrency(200, INR) = ₹200.00          (Graftcode MCP)
@@ -62,8 +62,8 @@ pnpm smoke
 **3. Run the editor**
 
 ```bash
-pnpm host          # generic execution host: ws://127.0.0.1:7077   (pnpm host:dev = dev graft stand-in)
-pnpm dev           # http://127.0.0.1:5173
+bun host          # generic execution host: ws://127.0.0.1:7077   (bun host:dev = dev graft stand-in)
+bun dev           # http://127.0.0.1:5173
 ```
 
 The *Transaction analysis* template loads on first start. Press **Ctrl+Enter**.
@@ -71,7 +71,7 @@ The *Transaction analysis* template loads on first start. Press **Ctrl+Enter**.
 **Headless:** the same engine runs without a browser:
 
 ```bash
-pnpm run-workflow examples/transaction-analysis.json
+bun run-workflow examples/transaction-analysis.json
 ```
 
 ## Desktop IDE
@@ -101,7 +101,7 @@ Muse is optional. The manual path is four concrete routes, all documented in
 - **Connect any MCP server.** *Connect MCP service* → endpoint → every `tools/list` tool becomes a
   node. The server does not have to be a Polymuse module, and Graftcode is not required.
 - **Edit or generate workflow JSON.** `workflows/*.polymuse.json` stores function ids, literals,
-  edges and layout; `pnpm run-workflow` executes it headlessly.
+  edges and layout; `bun run-workflow` executes it headlessly.
 - **Use a generated Graft (optional).** The same functions over a typed Hypertube transport, when
   its package is installed in the execution host.
 
@@ -128,11 +128,11 @@ Any value renders as an image, an interactive Plotly chart, a table or JSON, in 
 and Muse's tool calls. A Python function that returns `fig.to_json()` draws an interactive plot.
 
 ```bash
-pnpm --filter @polymuse/editor build     # renderer
-pnpm --filter @polymuse/desktop build    # main + preload
-pnpm --filter @polymuse/desktop start    # opens the IDE; "Open the sample project" to try it
-pnpm --filter @polymuse/desktop dist     # Windows installer (NSIS) in apps/desktop/dist-installer/
-pnpm --filter @polymuse/desktop dist:linux   # AppImage + tar.gz (build on Linux; node-pty is native).
+bun run --filter @polymuse/editor build     # renderer
+bun run --filter @polymuse/desktop build    # main + preload
+bun run --filter @polymuse/desktop start    # opens the IDE; "Open the sample project" to try it
+bun run --filter @polymuse/desktop dist     # Windows installer (NSIS) in apps/desktop/dist-installer/
+bun run --filter @polymuse/desktop dist:linux   # AppImage + tar.gz (build on Linux; node-pty is native).
 node apps/desktop/scripts/smoke.mjs                   # real-gg smoke test: sample, gateways, run, code tab, terminal, 5 languages
 node apps/desktop/scripts/muse-smoke.mjs              # Muse against a scripted mock model (no key needed)
 node apps/desktop/scripts/fullstack-smoke.mjs         # Muse builds, runs and previews a full-stack app (needs network)
@@ -159,7 +159,7 @@ in `apps/desktop/package.json`.
    inside `apps/execution-host/`.
 2. `cp apps/execution-host/graft.config.example.json apps/execution-host/graft.config.json` and fill in the
    package name and export **from Vision**. Do not guess them.
-3. `pnpm host`. The host logs `graft svc-transforms-graft … OK (3 methods)`.
+3. `bun host`. The host logs `graft svc-transforms-graft … OK (3 methods)`.
 
 If the Graft can't be verified on the day, the demo still runs MCP-only: swap the three Graft nodes for the
 identically named MCP nodes from *TypeScript Transforms* (PRD §21.4 fallback).
@@ -183,9 +183,9 @@ e2e/                   Playwright suite (starts gateways, host, editor)
 ## Tests
 
 ```bash
-pnpm test        # 48 unit/integration tests: validator, scheduler, resolver, executor, normalisers, wire convention, persistence
-pnpm e2e         # 6 Playwright flows: discover+run, inspector, drag/connect/undo, gateway failure, export/import, reload
-pnpm typecheck
+bun run test    # 48 unit/integration tests: validator, scheduler, resolver, executor, normalisers, wire convention, persistence
+bun e2e         # 6 Playwright flows: discover+run, inspector, drag/connect/undo, gateway failure, export/import, reload
+bun run typecheck
 ```
 
 ## Security

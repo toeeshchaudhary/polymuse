@@ -2,7 +2,7 @@
  * Starts the DEV STAND-IN MCP hosts (only for machines without Graftcode Gateway).
  * Same ports as scripts/start-services.*, so the editor and examples work unchanged.
  *
- *   pnpm dev:shims
+ *   bun dev:shims
  */
 import { spawn } from "node:child_process";
 
@@ -12,7 +12,7 @@ const procs = [
     cmd: "uv",
     args: ["run", "--no-project", "--with", "mcp<2", "--with", "uvicorn", "python", "services/dev-gateway/python_shim.py", "--module", "services/python-analytics/analytics.py", "--port", "8101"]
   },
-  { name: "node", cmd: "pnpm", args: ["exec", "tsx", "services/dev-gateway/ts_shim.ts", "--package", "services/typescript-transforms", "--port", "8102"] }
+  { name: "node", cmd: "bun", args: ["x", "tsx", "services/dev-gateway/ts_shim.ts", "--package", "services/typescript-transforms", "--port", "8102"] }
 ];
 
 console.log("⚠  DEV STAND-INS: these are not Graftcode. Use scripts/start-services.* when gg is installed.\n");
