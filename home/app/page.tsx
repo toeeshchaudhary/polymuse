@@ -2,6 +2,7 @@ import Link from "next/link";
 import BlurText from "@/components/react-bits/BlurText";
 import { FlowPreview } from "@/components/FlowPreview";
 import { MuseDemo } from "@/components/MuseDemo";
+import { latestRelease } from "@/lib/release";
 import { languages, site } from "@/lib/site";
 
 const museFacts = [
@@ -11,20 +12,37 @@ const museFacts = [
   ["Asks first", "Deleting files and running commands always wait for your OK."]
 ] as const;
 
+const backEnd = [
+  ["HTTP routes", "An HTTP trigger turns a workflow into an API endpoint. Branch on the request and answer with any status and body."],
+  ["Schedules", "A schedule trigger runs a workflow every few minutes or on a cron expression, inside the IDE or on a server."],
+  ["A database", "Find, insert, update and query blocks talk to the project’s SQLite file. db/schema.sql is applied when it changes."],
+  ["Web APIs and secrets", "Call any web API with the HTTP request block. Secrets come from .env and show as •••• in run logs."],
+  ["Reuse", "Call one workflow from another, or run it once per item with For each, instead of copying nodes."],
+  ["Runs without the IDE", "polymuse serve hosts the routes, schedules and workflow API headless; polymuse deploy puts them on a server."]
+] as const;
+
+const sample = [
+  ["ml-training", "A small neural network trained in numpy, with Plotly curves, a confusion matrix, a ROC curve, a matplotlib decision boundary and a model comparison."],
+  ["notes API", "List, create and delete notes over HTTP. Create answers 400 when the title is missing."],
+  ["weather pipeline", "Fetches several cities from Open-Meteo, logs them on a schedule without duplicates and summarises them in SQL."],
+  ["Polymuse Studio", "A React app whose whole back end is those workflows. Every request it makes shows up on the canvas."]
+] as const;
+
 const reading = [
+  ["Open the sample project", "Machine learning, a REST API, a scheduled pipeline and a full-stack app in one project.", "/guide#start"],
   ["Create a node by hand", "Write a public static method in any of seven languages; save and it becomes a typed node.", "/docs/creating-nodes"],
   ["Build a full-stack app", "Describe it or paste a spec; Muse builds, tests and previews a React + API + database app.", "/guide#fullstack"],
   ["Code it yourself", "Write a typed function, connect it on the canvas and run it.", "/guide#by-hand"],
-  ["Debug a partial run", "Find the first failed node and inspect the value it received.", "/guide#debugging"]
 ];
 
-export default function Home() {
+export default async function Home() {
+  const { version } = await latestRelease();
   return (
     <>
       <section className="poster-hero">
         <div className="poster-inner">
-          <a className="poster-badge" href="#muse">
-            <b>New</b> Muse builds workflows from a sentence <span aria-hidden="true">→</span>
+          <a className="poster-badge" href="#backend">
+            <b>New</b> Workflows are the back end: routes, schedules, data <span aria-hidden="true">→</span>
           </a>
           <h1>
             <BlurText text="Your functions," direction="bottom" delay={65} distance={12} />
@@ -113,6 +131,64 @@ export default function Home() {
           <FlowPreview />
         </section>
       </div>
+      <section id="backend" className="muse-chapter" aria-labelledby="backend-h">
+        <div className="muse-lead">
+          <h2 id="backend-h">
+            Workflows are
+            <br />
+            <span className="poster-dim">the back end.</span>
+          </h2>
+          <div>
+            <p>
+              A workflow can answer HTTP requests, run on a schedule and read and write a database. Muse builds full-stack
+              apps this way: the React front end calls the workflows, so every request is a run you can open on the
+              canvas and inspect node by node.
+            </p>
+            <div className="product-actions">
+              <Link href="/guide#fullstack">Build a full-stack app →</Link>
+            </div>
+          </div>
+        </div>
+        <dl className="muse-facts">
+          {backEnd.map(([term, body]) => (
+            <div key={term}>
+              <dt>{term}</dt>
+              <dd>{body}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <section id="sample" className="muse-chapter" aria-labelledby="sample-h">
+        <div className="muse-lead">
+          <h2 id="sample-h">
+            One sample,
+            <br />
+            <span className="poster-dim">every feature.</span>
+          </h2>
+          <div>
+            <p>
+              The sample project ships with the app. Open it from the welcome screen, press Run on any workflow, or start
+              its app from the Apps panel.
+            </p>
+            <div className="product-actions">
+              <a className="primary" href={site.downloadHref}>
+                Download for Windows ↓
+              </a>
+              <Link href="/guide#start">Run the sample →</Link>
+            </div>
+          </div>
+        </div>
+        <dl className="muse-facts">
+          {sample.map(([term, body]) => (
+            <div key={term}>
+              <dt>
+                <code>{term}</code>
+              </dt>
+              <dd>{body}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <section className="chapter home-chapter home-build">
         <div className="narrative">
           <h2>Build a workflow.</h2>
@@ -125,7 +201,7 @@ export default function Home() {
             </a>
           </div>
           <p className="release">
-            {site.platform} · v{site.version}
+            {site.platform} · v{version}
           </p>
         </div>
         <div className="reading-list">

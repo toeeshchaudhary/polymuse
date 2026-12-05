@@ -1,39 +1,157 @@
 # ◈ POLYMUSE
 
-**Different languages. One canvas. Infinite possibilities.**
+**Different languages. One canvas.**
 
-> Built with Graftcode and EtriqAi for the Build Without APIs Hackathon.
-
-Polymuse is a node-based visual programming environment where the unit of composition is a **function**, not
-an API endpoint. Python, TypeScript (and any other Graftcode runtime) functions are hosted by
-**Graftcode Gateway**, discovered over **MCP**, turned into nodes automatically, wired together on a canvas and
-executed by a dependency-aware engine, without writing a single REST endpoint, gRPC service or client.
+Polymuse is a desktop IDE where the unit of composition is a **function**, not an API endpoint. Write a
+public static method in Python, TypeScript, JavaScript, Java, C#, PHP or Ruby and it becomes a typed node.
+Wire nodes into workflows, run them, and inspect every value. Workflows can answer HTTP requests, run on a
+schedule and use a database, so they also serve as the back end of full-stack apps. **Muse**, the built-in agent,
+builds all of it from a sentence and proves it works before it says it's done.
 
 ```
-Native source code → Graftcode Gateway → callable functions → Polymuse node registry → visual workflow → execution engine
+your code → Graftcode Gateway (MCP) → typed nodes → workflows → routes · schedules · apps · deploys
 ```
 
 ![demo workflow: Python statistics → TypeScript risk scoring → report](docs/demo.png)
+
+## Download
+
+**[Download for Windows x64](https://github.com/toeeshchaudhary/polymuse/releases/latest)**. Every
+release also has a Linux AppImage and a tar.gz. The website's `/download` link always serves the newest
+Windows installer.
+
+Open the app and choose **Open the sample project** on the welcome screen.
 
 ## What it does
 
 | | |
 |---|---|
-| **Discover** | Point at a Gateway's `/mcp` endpoint → `tools/list` → every exposed static method becomes a typed node. Add a function to the Python module, restart its Gateway, hit refresh: it appears. |
-| **Compose** | Drag nodes, connect ports. Connections are type-checked (`integer → number` ok, `string → number[]` rejected), cycles and double-wired inputs are refused, nested fields can be picked per edge (`stats.mean`). |
-| **Execute** | Kahn-scheduled DAG execution. Inputs resolve *connected > literal > default*, values are validated against schemas before invocation, failures block only their downstream, independent branches keep running. Timeouts, idempotent-only retries, cancellation. |
-| **Inspect** | Per node: resolved inputs, output, duration, attempts, error code, and the raw MCP/Graft response. Filterable execution trace, live problems panel. |
-| **Mix transports** | The same graph calls Python via **Graftcode MCP**, TypeScript via a **generated Graft** (Hypertube) *and* TypeScript via MCP. The engine only sees an `InvocationAdapter`. |
-| **Keep it** | Local-first IndexedDB workspaces, autosave, templates, JSON import/export (validated, credentials stripped), undo/redo, copy/paste, auto-layout, command palette, headless CLI runner. |
+| **Functions become nodes** | Each module runs in its own Graftcode Gateway. Polymuse builds the module, starts `gg`, discovers its functions over MCP and restarts it when you save. Python dependencies in `pyproject.toml` go into a per-module virtualenv. Any other MCP server can be connected too. |
+| **Compose** | Drag nodes and connect ports. Connections are type-checked, cycles and double-wired inputs are refused, and nested fields can be picked per edge (`stats.mean`). |
+| **Blocks** | Native nodes that need no code: HTTP and schedule triggers, HTTP response, if / compare / first-of branching, template, merge, extract property, database find / insert / update / delete / query, HTTP request, secrets from `.env`, call workflow, and for each. |
+| **Execute** | Dependency-ordered execution. Inputs resolve *connected > literal > default* and are validated before each call. A failure blocks only its downstream nodes. Timeouts, idempotent-only retries, cancellation. |
+| **See the results** | Any value renders as an image, an interactive Plotly chart, a table, text or JSON, in output nodes, the inspector and Muse's tool calls. A workflow can also open as a small app with a form and a Run button. |
+| **Back ends and apps** | Muse builds React + Express + SQLite apps under `apps/<name>/`. Their `/api` requests go to workflow routes, so each request is a run you can open on the canvas. |
+| **Muse** | Writes modules, builds and edits workflows, runs them on the real Gateways, tests routes, and reports back. It lists every changed file, can undo a whole turn, and asks before deleting files or running commands. It works with any OpenAI-compatible endpoint (OpenRouter, OpenAI, Anthropic, Gemini, Cerebras, Ollama and more). The key is encrypted with Electron `safeStorage`. |
+| **Run anywhere** | `polymuse serve` hosts a project's routes, schedules and workflow API without the IDE. `polymuse deploy` sends it to a self-hosted deploy server ([`docs/DEPLOY.md`](docs/DEPLOY.md)). |
 
-## Quick start
+## The sample project
 
-Requirements: Node 22+, [Bun](https://bun.sh) 1.4+, Python 3.11+, [uv](https://docs.astral.sh/uv/) and, for the real path, Graftcode Gateway `gg`
-([releases](https://github.com/grft-dev/graftcode-gateway/releases)).
+One project that uses every part of Polymuse ([full README](apps/desktop/scripts/sample-readme.md)):
+
+| Workflow | What it shows |
+|---|---|
+| `ml-training` | A numpy neural network trained with gradient descent, with every output kind: Plotly scatter, training curves, confusion matrix and ROC curve, a matplotlib decision boundary, a scikit-learn model comparison, a table and a line chart. Runs are saved to the database. |
+| `notes-list` / `-create` / `-delete` | A REST API built from blocks. Create answers 400 when the title is missing. |
+| `ml-train`, `ml-runs` | The training API used by the app. |
+| `weather-now`, `weather-cities` | An HTTP request to Open-Meteo, reused once per city with For each. |
+| `weather-log`, `weather-history` | A scheduled job that stores readings without duplicates, and a SQL summary served at `GET /api/weather`. |
+| `secret-greeting` | Reads a secret from `.env`. Run logs mask its value. |
+| `transaction-analysis`, `statistics-pipeline` | Python and TypeScript modules working in one graph. |
+
+`apps/studio` (Polymuse Studio) is a React app whose whole back end is these workflows. It has Train, Notes
+and Weather tabs. The sample is generated by `apps/desktop/scripts/sample.ts`, and both installers ship it.
+
+## Projects
+
+A project is a folder, so everything lives in git:
+
+```
+polymuse.json                  modules and settings
+modules/<name>/                plain code, one Gateway each
+workflows/*.polymuse.json      graphs: nodes, edges, layout
+apps/<name>/                   full-stack apps whose /api falls through to workflow routes
+db/schema.sql                  applied to .polymuse/data/app.db whenever it changes
+.env                           secrets (never committed; .env.example is)
+```
+
+## Command line
 
 ```bash
-bun setup                       # install + build the TS module
+polymuse serve [path] [--port 7171]              # routes, schedules and the workflow API, headless
+polymuse run <workflow> [path] -i key=value      # run one workflow once (--json for JSON)
+polymuse login --url <url> --token <token>       # then: deploy, list, status, logs, open, rollback, remove
+polymuse deploy [path] --target app:<name>|workflow:<name>
+polymuse doctor
 ```
+
+## Develop
+
+Requirements: Node 22+, [Bun](https://bun.sh) 1.4+, Python 3.11+ and Graftcode Gateway `gg`
+([releases](https://github.com/grft-dev/graftcode-gateway/releases)). The desktop app can download `gg` for you.
+
+```bash
+bun setup                                        # install + build the TS module
+bun run --filter @polymuse/editor build          # renderer
+bun run --filter @polymuse/desktop build         # main + preload
+bun run --filter @polymuse/desktop sample        # regenerate resources/sample
+bun run --filter @polymuse/desktop start         # open the IDE
+bun run --filter @polymuse/desktop dist          # Windows installer (NSIS) in apps/desktop/dist-installer/
+bun run --filter @polymuse/desktop dist:linux    # AppImage + tar.gz (build on Linux; node-pty is native)
+```
+
+Smoke tests against real Gateways:
+
+```bash
+node apps/desktop/scripts/smoke.mjs                   # sample, gateways, run, code tab, terminal, 5 languages
+node apps/desktop/scripts/muse-smoke.mjs              # Muse against a scripted mock model (no key needed)
+node apps/desktop/scripts/fullstack-smoke.mjs         # Muse builds, runs and previews a full-stack app (needs network)
+node apps/desktop/scripts/workflow-backend-smoke.mjs  # an app whose back end is a workflow
+```
+
+| Shortcut | |
+|---|---|
+| Ctrl+Enter | Run the workflow |
+| Ctrl+S | Save file / workflow (saving module code restarts its Gateway) |
+| Ctrl+K | Command palette |
+| Ctrl+Shift+A | Muse |
+| Ctrl+Shift+E / G / F / W | Explorer / Services / Functions / Workflows |
+| Ctrl+` | Terminal · Ctrl+J panel · Ctrl+B side bar · Ctrl+Shift+N new module |
+
+## CI/CD
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+1. **checks**: typecheck, unit and integration tests, editor build, sample generation.
+2. **site**: typecheck and build the website in `home/`.
+3. **release** (pushes to `main` only, after both pass): `desktop-release.yml` builds the Windows
+   installer and the Linux AppImage and tar.gz, verifies them, and publishes a GitHub release
+   `v0.4.<run number>`. Rerunning a failed build keeps the same version.
+
+The website reads the latest release for its download link and version number.
+
+## Tests
+
+```bash
+bun run test        # 89 unit and integration tests: core engine, runtime, CLI, desktop, Muse tools
+bun run typecheck
+bun e2e             # Playwright flows for the browser editor
+```
+
+## Repository
+
+```
+apps/desktop           Electron IDE: projects, module builds, Gateway manager, Muse, terminal, sample generator
+apps/editor            React + React Flow + Monaco renderer (runs in Electron or a plain browser)
+apps/execution-host    WS bridge for the browser editor: MCP sessions + installed Grafts, CLI runner
+packages/core          types, schemas, validator, scheduler, resolver, executor, registries (no React)
+packages/runtime       Electron-free project runtime: language builds, Gateways, apps, workflow runner, triggers
+packages/cli           the polymuse command: serve, run, deploy
+packages/deploy-client packs a project and talks to a deploy server
+packages/integrations  MCP client/discovery/normalisation, Graft + local adapters, host protocol
+packages/persistence   IndexedDB workspaces, sanitised import/export, local credential store
+packages/ide-protocol  typed bridge between the renderer and the Electron main process
+services/              module code (python-analytics, typescript-transforms, ml-lab, java-finance),
+                       dev stand-ins and the deploy server
+home/                  the website (Next.js): landing page, guide, docs, /download
+examples/              transaction-analysis.json, statistics-pipeline.json
+infrastructure/        gateway CORS config, gg Dockerfiles
+e2e/                   Playwright suite
+```
+
+## Browser editor
+
+Polymuse started as a browser editor that talks to Gateways through a local execution host. That path still works.
 
 **1. Host the modules with Graftcode** (pick one)
 
@@ -74,86 +192,7 @@ The *Transaction analysis* template loads on first start. Press **Ctrl+Enter**.
 bun run-workflow examples/transaction-analysis.json
 ```
 
-## Desktop IDE
-
-`apps/desktop` is Polymuse as an Electron IDE: you write the functions **and** wire them, in one window.
-
-- **Projects are folders.** `polymuse.json` lists modules; `modules/<name>/` holds plain code; workflows are
-  `workflows/*.polymuse.json`, so they live in git next to the code.
-- **Modules in any Gateway language.** *New module* scaffolds Python, TypeScript, JavaScript, Java, C#, PHP or
-  Ruby, all verified end to end on `gg` 1.5.2. Every public static method becomes a node. Toolchains installed
-  while the IDE is open are picked up without a restart (Windows PATH is re-read from the registry).
-- **One Gateway per module, managed for you.** Polymuse builds the module (esbuild for TS, `javac -parameters` +
-  jar for Java, `dotnet build` for C#), starts `gg` on free ports, waits for MCP, discovers the functions, and restarts the Gateway when
-  you save. No `gg`? *Install Graftcode Gateway* downloads the latest release.
-- **IDE basics.** Monaco code editor with tabs, file explorer, integrated terminal (node-pty), Gateway output,
-  run trace, problems, command palette (Ctrl+K), resizable panes, keyboard-first.
-
-### Coding without Muse
-
-Muse is optional. The manual path is four concrete routes, all documented in
-[`docs/CREATING-NODES.md`](docs/CREATING-NODES.md):
-
-- **Write a function in a project module.** *New module* → add a public static method → save. The
-  module is built, its Gateway restarts, MCP discovery runs and the method appears as a node. No
-  endpoint, schema, client or node-registration code. Works for Python, TypeScript, JavaScript,
-  Java, C#, PHP and Ruby.
-- **Connect any MCP server.** *Connect MCP service* → endpoint → every `tools/list` tool becomes a
-  node. The server does not have to be a Polymuse module, and Graftcode is not required.
-- **Edit or generate workflow JSON.** `workflows/*.polymuse.json` stores function ids, literals,
-  edges and layout; `bun run-workflow` executes it headlessly.
-- **Use a generated Graft (optional).** The same functions over a typed Hypertube transport, when
-  its package is installed in the execution host.
-
-`CREATING-NODES.md` also has the node contract per language, the JSON-text wire convention,
-identity rules and a troubleshooting table.
-
-### Muse, the built-in agent
-
-Describe what you want ("a web app that scores payments with my transaction-analysis workflow") and Muse
-writes modules, wires workflows, runs them on the real Gateways and reports back. It shows a diff of every
-change and can undo a whole turn. Muse speaks to any OpenAI-compatible endpoint: open its settings, choose
-a preset (or *Custom*), and enter the base URL, model and API key. The key is stored with Electron
-`safeStorage`, never in a project file.
-
-### Workflows as an app's back end
-
-Muse can build full-stack apps (React + Express + SQLite) under `apps/<name>/`. An app calls a workflow with
-`runWorkflow("transaction-analysis", { values })` through its `/api/workflows` route, so the canvas is the
-back end. Each call appears in the run trace, and the Preview tab shows the app next to your code.
-
-### Output you can read
-
-Any value renders as an image, an interactive Plotly chart, a table or JSON, in output nodes, the inspector
-and Muse's tool calls. A Python function that returns `fig.to_json()` draws an interactive plot.
-
-```bash
-bun run --filter @polymuse/editor build     # renderer
-bun run --filter @polymuse/desktop build    # main + preload
-bun run --filter @polymuse/desktop start    # opens the IDE; "Open the sample project" to try it
-bun run --filter @polymuse/desktop dist     # Windows installer (NSIS) in apps/desktop/dist-installer/
-bun run --filter @polymuse/desktop dist:linux   # AppImage + tar.gz (build on Linux; node-pty is native).
-node apps/desktop/scripts/smoke.mjs                   # real-gg smoke test: sample, gateways, run, code tab, terminal, 5 languages
-node apps/desktop/scripts/muse-smoke.mjs              # Muse against a scripted mock model (no key needed)
-node apps/desktop/scripts/fullstack-smoke.mjs         # Muse builds, runs and previews a full-stack app (needs network)
-node apps/desktop/scripts/workflow-backend-smoke.mjs  # an app whose back end is a workflow
-```
-
-Every push to `main` builds and publishes a patch release on GitHub with the
-Windows x64 installer and Linux x64 AppImage and archive. The Desktop release
-workflow starts at `v0.3.1` and uses the workflow run number for the patch so
-rerunning a failed build keeps the same version. Local builds use the version
-in `apps/desktop/package.json`.
-
-| Shortcut | |
-|---|---|
-| Ctrl+Enter | Run the workflow |
-| Ctrl+S | Save file / workflow (saving module code restarts its Gateway) |
-| Ctrl+K | Command palette |
-| Ctrl+Shift+E / G / F / W | Explorer / Services / Functions / Workflows |
-| Ctrl+` | Terminal · Ctrl+J panel · Ctrl+B side bar · Ctrl+Shift+N new module |
-
-## Generated Graft setup
+### Generated Graft setup
 
 1. Open Vision for the Node gateway (`http://localhost:8002/GV`), copy the **exact** npm install command, run it
    inside `apps/execution-host/`.
@@ -163,30 +202,6 @@ in `apps/desktop/package.json`.
 
 If the Graft can't be verified on the day, the demo still runs MCP-only: swap the three Graft nodes for the
 identically named MCP nodes from *TypeScript Transforms* (PRD §21.4 fallback).
-
-## Repository
-
-```
-apps/desktop           Electron IDE: projects, module scaffolds + builds, Gateway manager, terminal, embedded host
-apps/editor            React + React Flow + Monaco renderer (runs in Electron or a plain browser)
-apps/execution-host    generic WS bridge: MCP sessions + installed Grafts, CLI runner. No per-function endpoints
-packages/core          types, zod schemas, validator, Kahn scheduler, resolver, executor, registries (no React)
-packages/integrations  MCP client/discovery/normalisation, Graft + local adapters, host protocol
-packages/persistence   IndexedDB workspaces, sanitised import/export, local credential store
-packages/ide-protocol  typed bridge between the renderer and the Electron main process
-services/              plain business logic: python-analytics, typescript-transforms (+ dev stand-ins)
-examples/              transaction-analysis.json, statistics-pipeline.json (generated by scripts/build-examples.ts)
-infrastructure/        gateway CORS config, gg Dockerfiles
-e2e/                   Playwright suite (starts gateways, host, editor)
-```
-
-## Tests
-
-```bash
-bun run test    # 48 unit/integration tests: validator, scheduler, resolver, executor, normalisers, wire convention, persistence
-bun e2e         # 6 Playwright flows: discover+run, inspector, drag/connect/undo, gateway failure, export/import, reload
-bun run typecheck
-```
 
 ## Security
 
@@ -202,9 +217,11 @@ bun run typecheck
 
 [`docs/README.md`](docs/README.md) is the documentation index.
 
-[`docs/CREATING-NODES.md`](docs/CREATING-NODES.md) · [`docs/GRAFTCODE.md`](docs/GRAFTCODE.md) ·
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/DEMO.md`](docs/DEMO.md) ·
-[`docs/PRD.md`](docs/PRD.md) · [`docs/AGENT-PLAN.md`](docs/AGENT-PLAN.md) ·
-[`docs/EXTENSIONS.md`](docs/EXTENSIONS.md)
+[`docs/CREATING-NODES.md`](docs/CREATING-NODES.md) · [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ·
+[`docs/DEPLOY.md`](docs/DEPLOY.md) · [`docs/GRAFTCODE.md`](docs/GRAFTCODE.md) ·
+[`docs/AGENT-PLAN.md`](docs/AGENT-PLAN.md) · [`docs/DEMO.md`](docs/DEMO.md) ·
+[`docs/PRD.md`](docs/PRD.md) · [`docs/EXTENSIONS.md`](docs/EXTENSIONS.md)
+
+> Built with Graftcode and EtriqAi for the Build Without APIs Hackathon.
 
 MIT licensed.

@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { latestRelease } from "@/lib/release";
 import { site } from "@/lib/site";
 import styles from "./SiteFooter.module.css";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { version } = await latestRelease();
   return (
     <footer className={styles.footer} id="footer">
       <div className={styles.inner}>
@@ -45,7 +47,7 @@ export function SiteFooter() {
             Download for Windows <span aria-hidden="true">↓</span>
           </a>
           <small>
-            {site.platform} · v{site.version}
+            {site.platform} · v{version}
           </small>
           <a href="#top" className={styles.top}>
             Back to top <span aria-hidden="true">↑</span>

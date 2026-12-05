@@ -28,13 +28,22 @@ export const guide: GuideGroup[] = [
               your Documents\Polymuse folder and opens it.
             </li>
             <li>
-              Open Services and locate or install Graftcode Gateway. Start the Python and TypeScript modules if needed.
-              When both are running, their methods appear in the function library.
+              Open Services and locate or install Graftcode Gateway. Polymuse starts the three modules (two Python, one
+              TypeScript). The first start of <code>ml-lab</code> takes a minute while it installs numpy, scikit-learn,
+              Plotly and matplotlib into its own virtualenv.
             </li>
             <li>
-              Open <code>transaction-analysis</code> from Workflows and select <strong>Run</strong>. The default data
-              should produce one unusual value and a LOW score of 8.3. <Link href="/example">Explore the calculation</Link>
-              .
+              Open <code>ml-training</code> from Workflows and select <strong>Run</strong>. It trains a small neural
+              network and draws its training curves, confusion matrix, ROC curve and decision boundary.
+            </li>
+            <li>
+              Try the others: <code>notes-create</code> is an HTTP route, <code>weather-log</code> is a scheduled job,
+              and <code>transaction-analysis</code> joins Python and TypeScript in one graph.{" "}
+              <Link href="/example">Explore that calculation</Link>.
+            </li>
+            <li>
+              Open Apps and select <strong>Run app</strong> on <code>studio</code>. Its Train, Notes and Weather tabs
+              call the workflows, and each request appears under Recent runs.
             </li>
           </ol>
         )

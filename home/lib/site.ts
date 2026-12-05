@@ -13,7 +13,8 @@ export const site = {
   downloadHref: "/download",
   /** GitHub repository whose releases carry the installers. */
   repo: "toeeshchaudhary/polymuse",
-  version: "0.3.0",
+  /** Shown only when GitHub can't be reached; normally the latest release's version is used. */
+  version: "0.3.2",
   platform: "Windows x64"
 };
 

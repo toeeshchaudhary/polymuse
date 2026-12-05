@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { latestRelease } from "@/lib/release";
 import { site } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -12,21 +13,6 @@ export const dynamic = "force-dynamic";
  * 3. Local: the newest Polymuse-Setup-*.exe from apps/desktop/dist-installer*.
  */
 const installer = /^Polymuse-Setup-.*\.exe$/;
-
-async function latestReleaseInstaller(): Promise<string | null> {
-  try {
-    const res = await fetch(`https://api.github.com/repos/${site.repo}/releases/latest`, {
-      headers: { Accept: "application/vnd.github+json", "User-Agent": "polymuse-site" },
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(5000)
-    });
-    if (!res.ok) return null;
-    const release = (await res.json()) as { assets?: { name: string; browser_download_url: string }[] };
-    return release.assets?.find((a) => installer.test(a.name))?.browser_download_url ?? null;
-  } catch {
-    return null;
-  }
-}
 
 function localInstaller(): string | null {
   const desktop = path.resolve(process.cwd(), "..", "apps", "desktop");
@@ -58,7 +44,7 @@ export async function GET() {
   const hosted = process.env.NEXT_PUBLIC_DOWNLOAD_URL;
   if (hosted) return Response.redirect(hosted, 302);
 
-  const released = await latestReleaseInstaller();
+  const released = (await latestRelease()).installer;
   if (released) return Response.redirect(released, 302);
 
   const file = localInstaller();

@@ -17,8 +17,8 @@ export default function Guide() {
         <header className="manual-head">
           <h1>Workflows in Polymuse</h1>
           <p>
-            Install the desktop app, run the supplied project, then add a function of your own. The sample uses Python
-            for statistics and TypeScript for reporting. The full engineering reference is in{" "}
+            Install the desktop app, run the supplied project, then add a function of your own. The sample trains a model,
+            serves a REST API, runs a scheduled pipeline and powers a full-stack app. The full engineering reference is in{" "}
             <Link href="/docs">Docs</Link>.
           </p>
         </header>

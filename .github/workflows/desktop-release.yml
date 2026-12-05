@@ -1,8 +1,8 @@
 name: Desktop release
 
+# Called by ci.yml after the checks pass on main. Not triggered on its own.
 on:
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
@@ -15,8 +15,9 @@ jobs:
     steps:
       - id: patch
         shell: bash
-        # Start at 0.3.1. Run numbers increase per push and stay the same on retries.
-        run: echo "version=0.3.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+        # The run number is ci.yml's (the caller's): it increases per push and stays the same on
+        # retries. 0.3.x came from the old standalone release workflow, so this line starts at 0.4.1.
+        run: echo "version=0.4.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
