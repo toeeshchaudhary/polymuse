@@ -29,6 +29,13 @@ jobs:
       - name: Build editor + transforms
         run: pnpm --filter polymuse-transformations build
 
+      - name: Compile node-pty for Electron (it ships no Linux binary)
+        working-directory: apps/desktop
+        run: |
+          ELECTRON_VERSION=$(node -p "require('electron/package.json').version")
+          npx --yes @electron/rebuild -f -w node-pty -v "$ELECTRON_VERSION" --module-dir .
+          find . -path '*node-pty*' -name pty.node -not -path './dist-installer/*' | head
+
       - name: Package AppImage
         run: pnpm --filter @polymuse/desktop dist:linux
 
@@ -44,7 +51,8 @@ jobs:
           test -f "$RES/app.asar"
           test -d "$RES/renderer"
           test -d "$RES/sample"
-          PTY=$(find "$RES/app.asar.unpacked" -path '*node-pty*' -name pty.node | head -1)
+          PTY=$(find "$RES/app.asar.unpacked" -path '*node-pty*' -name pty.node | while read -r f; do file "$f" | grep -q "ELF 64-bit" && echo "$f" && break; done)
+          test -n "$PTY"
           echo "pty.node: $PTY"; file "$PTY" | grep -q "ELF 64-bit"
           ESB=$(find "$RES/app.asar.unpacked" -path '*@esbuild/linux-x64*' -name esbuild | head -1)
           echo "esbuild: $ESB"; "$ESB" --version
