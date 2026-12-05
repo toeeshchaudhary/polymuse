@@ -4,6 +4,8 @@
  * in a plain browser it is absent and the editor runs in web mode.
  */
 
+export * from "./muse-providers";
+
 /** Graftcode Gateway `--runtime` values Polymuse knows how to scaffold and build. */
 export type GatewayRuntime = "python" | "nodejs" | "jvm" | "netcore" | "php" | "ruby";
 
@@ -113,13 +115,27 @@ export interface NewModuleRequest {
 
 export type MuseAutonomy = "ask" | "auto";
 
+export interface MuseCustomProvider {
+  /** Stable id the settings refer to; "custom:<uuid>". */
+  id: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  /** Local endpoints need no key. */
+  keyless?: boolean;
+}
+
 export interface MuseSettings {
-  /** Preset id ("openrouter", "deepseek", "ollama", "custom", …); informational. */
+  /** Provider id (a built-in preset id or a custom provider id). */
   preset: string;
   /** OpenAI-compatible base URL, e.g. https://api.deepseek.com/v1 */
   baseUrl: string;
   model: string;
-  /** Whether an API key is stored (the key itself never reaches the renderer). */
+  /** Providers the user added in the selection menu. */
+  customProviders: MuseCustomProvider[];
+  /** Ids of providers that have a stored key. */
+  savedKeys: string[];
+  /** Whether an API key is stored for the selected provider (the key itself never reaches the renderer). */
   hasKey: boolean;
   /** Last four characters of the stored key, for display. */
   keyHint?: string;
@@ -148,8 +164,25 @@ export interface MuseSettingsPatch {
   baseUrl?: string;
   model?: string;
   autonomy?: MuseAutonomy;
-  /** A new key; "" clears the stored key. Omit to keep the current one. */
+  /** Replaces the custom-provider list. */
+  customProviders?: MuseCustomProvider[];
+  /** A new key for the selected (or patched) provider; "" clears it. Omit to keep the current one. */
   apiKey?: string;
+}
+
+/** Input for listing a provider's models from `GET /models`. */
+export interface MuseModelQuery {
+  baseUrl: string;
+  /** Provider id, used to find a stored key when `apiKey` is absent. */
+  preset?: string;
+  /** A key the user typed but has not saved yet. */
+  apiKey?: string;
+}
+
+export interface MuseModelList {
+  ok: boolean;
+  models: string[];
+  detail: string;
 }
 
 /** One function call Muse made, with real values, so the panel can show tables, charts and plots. */
@@ -456,6 +489,8 @@ export interface PolymuseDesktopApi {
     saveSettings(patch: MuseSettingsPatch): Promise<MuseSettings>;
     /** One request with a dummy tool: checks the endpoint, key, model and tool calling. */
     test(): Promise<MuseTestResult>;
+    /** Lists the models an endpoint advertises (GET /models). Never throws. */
+    models(query: MuseModelQuery): Promise<MuseModelList>;
     /** Starts a turn; resolves when the turn ends. Works with no project open (Muse can create one). */
     send(text: string): Promise<void>;
     stop(): void;
@@ -579,6 +614,7 @@ export const IPC = {
   museSettings: "muse:settings",
   museSaveSettings: "muse:saveSettings",
   museTest: "muse:test",
+  museModels: "muse:models",
   museSend: "muse:send",
   museStop: "muse:stop",
   museApprove: "muse:approve",

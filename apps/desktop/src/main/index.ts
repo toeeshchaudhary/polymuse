@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { IPC, type ProjectInfo } from "@polymuse/ide-protocol";
+import { IPC, type MuseModelQuery, type ProjectInfo } from "@polymuse/ide-protocol";
 import { startHost, type RunningHost } from "@polymuse/execution-host/src/host";
 import { Project, copySample } from "./project";
 import { GatewayManager } from "./gateways";
@@ -33,7 +33,8 @@ import { fetchDetails, fetchIcon, searchExtensions } from "./extensions/registry
  */
 const DISCORD_CLIENT_ID = "";
 import { MuseService } from "./muse/service";
-import { museSettings, saveMuseSettings } from "./muse/store";
+import { apiKeyFor, museSettings, saveMuseSettings } from "./muse/store";
+import { listModels } from "./muse/model";
 
 const SCHEME = "polymuse";
 const ORIGIN = `${SCHEME}://app`;
@@ -274,6 +275,11 @@ function registerIpc() {
   handle(IPC.museSettings, () => museSettings());
   handle(IPC.museSaveSettings, (patch: never) => saveMuseSettings(patch));
   handle(IPC.museTest, () => muse.test());
+  handle(IPC.museModels, async (query: MuseModelQuery) => {
+    const key = query.apiKey?.trim() || (query.preset ? await apiKeyFor(query.preset) : undefined);
+    const result = await listModels(query.baseUrl, key);
+    return { ok: result.models.length > 0, ...result };
+  });
   handle(IPC.museSend, (text: string) => muse.send(text));
   handle(IPC.museUndo, (turn: string) => muse.undoTurn(turn));
   handle(IPC.museReset, () => muse.reset());

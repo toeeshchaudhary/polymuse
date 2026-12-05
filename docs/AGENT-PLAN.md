@@ -116,11 +116,15 @@ through the `openai` npm SDK with a configurable `baseURL`. The provider is a se
 
 | Preset | baseURL | Notes |
 |---|---|---|
-| OpenRouter | `https://openrouter.ai/api/v1` | Many models, some free tiers. Pick one with tool calling. |
-| DeepSeek | `https://api.deepseek.com/v1` | Cheap, solid tool calling. |
-| Groq / Together / any other | their `/v1` | Same protocol. |
-| Ollama (local) | `http://localhost:11434/v1` | Free and offline. Small models (fits 4 GB VRAM) are weak at multi-step tool use. Good for testing the loop, not for real builds. |
-| Custom | anything | For self-hosted vLLM, LM Studio, etc. |
+| OpenRouter, OpenAI, Anthropic, Gemini, DeepSeek, xAI, Mistral | their `/v1` (or Anthropic/Gemini's OpenAI-compatible path) | The common hosted providers, with per-provider encrypted keys and model discovery. |
+| Cerebras, Groq, Baseten, Together, Fireworks, Moonshot, Z.ai, Qwen, Nebius | their `/v1` | Same protocol; the picker groups them by speed and catalog. |
+| Refuseless | `https://api.refuseless.com/v1` | Abliterated models; the model list is discovered live from `/v1/models`. |
+| Ollama, LM Studio, vLLM | local `/v1` | Free and offline. Small local models (fits 4 GB VRAM) are weak at multi-step tool use. Good for testing the loop, not for real builds. |
+| Custom | anything | The provider menu has an **Add provider** form; custom entries persist in `muse.json`. |
+
+The catalog is `packages/ide-protocol/src/muse-providers.ts`. Adding a provider is a data change;
+keys are stored per provider, so switching providers does not lose the previous one. See
+`docs/polymuse-provider-selection/README.md`.
 
 - **The loop is ours:** a small hand-written tool loop in the main process, about 150 lines. It calls `chat.completions.create({ stream: true, tools })`, accumulates `tool_calls` deltas, validates each call's arguments with Zod, runs the tool, appends a `role: "tool"` message, and repeats. No framework.
 - **Capability check on connect:** a one-shot test request with a dummy tool. If the model never emits a `tool_call`, Settings says "this model can't use tools" instead of letting the agent fail mysteriously.

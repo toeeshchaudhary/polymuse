@@ -79,6 +79,7 @@ const api: PolymuseDesktopApi = {
     settings: () => invoke(IPC.museSettings),
     saveSettings: (patch) => invoke(IPC.museSaveSettings, patch),
     test: () => invoke(IPC.museTest),
+    models: (query) => invoke(IPC.museModels, query),
     send: (text) => invoke(IPC.museSend, text),
     stop: () => ipcRenderer.send(IPC.museStop),
     approve: (id, allow) => ipcRenderer.send(IPC.museApprove, id, allow),
