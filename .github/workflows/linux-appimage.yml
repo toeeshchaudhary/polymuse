@@ -58,7 +58,7 @@ jobs:
           echo "esbuild: $ESB"; "$ESB" --version
           # node-pty must spawn a shell under Electron's own runtime, not just Node's.
           ELECTRON_RUN_AS_NODE=1 squashfs-root/polymuse -e "
-            const pty = require('$(dirname "$(dirname "$(dirname "$PTY")")")');
+            const pty = require('$PWD/$(dirname "$(dirname "$(dirname "$PTY")")")');
             const p = pty.spawn('/bin/sh', ['-c', 'echo pty-ok'], {});
             let out = ''; p.onData(d => out += d);
             p.onExit(() => { if (!out.includes('pty-ok')) { console.error('no output:', out); process.exit(1); } console.log('node-pty works in Electron'); process.exit(0); });
