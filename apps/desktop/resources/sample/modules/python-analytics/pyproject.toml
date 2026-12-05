@@ -1,0 +1,6 @@
+[project]
+name = "polymuse-analytics"
+version = "1.0.0"
+description = "Polymuse demo analytics module, hosted by Graftcode Gateway"
+requires-python = ">=3.11"
+dependencies = []
