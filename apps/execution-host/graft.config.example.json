@@ -1,0 +1,18 @@
+{
+  "$comment": "Copy to graft.config.json. Package name, export and GraftConfig fields MUST be copied from Graftcode Vision (http://localhost:81/GV or :80/GV) after `npm install`-ing the generated Graft in this folder. Do not guess them.",
+  "grafts": [
+    {
+      "serviceId": "svc-transforms-graft",
+      "name": "Transformations (Graft)",
+      "language": "typescript",
+      "package": "<@graft/... package name from Vision>",
+      "export": "Transformations",
+      "graftConfig": { "host": "ws://localhost:8002/ws", "stateless": true },
+      "methods": [
+        { "name": "calculateRiskScore", "params": [{ "name": "anomalyCount", "type": "number" }, { "name": "transactionCount", "type": "number" }], "returns": "number", "idempotent": true },
+        { "name": "classifyRisk", "params": [{ "name": "score", "type": "number" }], "returns": "string", "idempotent": true },
+        { "name": "generateRiskReport", "params": [{ "name": "level", "type": "string" }, { "name": "score", "type": "number" }], "returns": "string", "idempotent": true }
+      ]
+    }
+  ]
+}

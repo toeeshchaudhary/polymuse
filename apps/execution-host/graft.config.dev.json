@@ -1,0 +1,17 @@
+{
+  "$comment": "DEV STAND-IN ONLY. Imports the compiled module directly so the Graft code path (positional args, host bridge, adapter) can be exercised without gg. This is NOT a Graftcode Graft. Use graft.config.json for the real thing.",
+  "grafts": [
+    {
+      "serviceId": "svc-transforms-graft",
+      "name": "Transformations (dev direct import)",
+      "language": "typescript",
+      "package": "../../services/typescript-transforms/dist/transformations.js",
+      "export": "Transformations",
+      "methods": [
+        { "name": "calculateRiskScore", "params": [{ "name": "anomalyCount", "type": "number" }, { "name": "transactionCount", "type": "number" }], "returns": "number", "idempotent": true },
+        { "name": "classifyRisk", "params": [{ "name": "score", "type": "number" }], "returns": "string", "idempotent": true },
+        { "name": "generateRiskReport", "params": [{ "name": "level", "type": "string" }, { "name": "score", "type": "number" }], "returns": "string", "idempotent": true }
+      ]
+    }
+  ]
+}
