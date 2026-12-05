@@ -1,0 +1,583 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_ml_training",
+  "name": "ml-training",
+  "description": "Generates a 2-class dataset, trains a small numpy neural network on it and shows the data, training curves, confusion matrix, ROC curve, decision boundary, a model comparison and the scores. Each run is saved to ml_runs.",
+  "services": [
+    {
+      "id": "mod:ml-lab",
+      "name": "ml-lab",
+      "language": "python",
+      "integration": "mcp",
+      "endpoint": "http://127.0.0.1:0/mcp",
+      "enabled": true,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "dataset",
+      "functionId": "polymuse.native::text_input",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "value": "moons"
+      },
+      "config": {},
+      "label": "Dataset (moons, circles, blobs, spiral)"
+    },
+    {
+      "id": "samples",
+      "functionId": "polymuse.native::number_input",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "parameters": {
+        "value": 400
+      },
+      "config": {},
+      "label": "Samples"
+    },
+    {
+      "id": "noise",
+      "functionId": "polymuse.native::number_input",
+      "position": {
+        "x": 0,
+        "y": 360
+      },
+      "parameters": {
+        "value": 0.2
+      },
+      "config": {},
+      "label": "Noise"
+    },
+    {
+      "id": "hidden",
+      "functionId": "polymuse.native::number_input",
+      "position": {
+        "x": 0,
+        "y": 540
+      },
+      "parameters": {
+        "value": 16
+      },
+      "config": {},
+      "label": "Hidden units"
+    },
+    {
+      "id": "epochs",
+      "functionId": "polymuse.native::number_input",
+      "position": {
+        "x": 0,
+        "y": 720
+      },
+      "parameters": {
+        "value": 600
+      },
+      "config": {},
+      "label": "Epochs"
+    },
+    {
+      "id": "learning_rate",
+      "functionId": "polymuse.native::number_input",
+      "position": {
+        "x": 0,
+        "y": 900
+      },
+      "parameters": {
+        "value": 0.5
+      },
+      "config": {},
+      "label": "Learning rate"
+    },
+    {
+      "id": "seed",
+      "functionId": "polymuse.native::number_input",
+      "position": {
+        "x": 0,
+        "y": 1080
+      },
+      "parameters": {
+        "value": 1
+      },
+      "config": {},
+      "label": "Random seed"
+    },
+    {
+      "id": "data",
+      "functionId": "mod:ml-lab::make_dataset",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Make dataset"
+    },
+    {
+      "id": "model",
+      "functionId": "mod:ml-lab::train",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Train network"
+    },
+    {
+      "id": "scatter",
+      "functionId": "mod:ml-lab::dataset_plot",
+      "position": {
+        "x": 680,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Scatter (Plotly)"
+    },
+    {
+      "id": "curves",
+      "functionId": "mod:ml-lab::training_curves",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Curves (Plotly)"
+    },
+    {
+      "id": "confusion",
+      "functionId": "mod:ml-lab::confusion_heatmap",
+      "position": {
+        "x": 1020,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Heatmap (Plotly)"
+    },
+    {
+      "id": "roc",
+      "functionId": "mod:ml-lab::roc_plot",
+      "position": {
+        "x": 1020,
+        "y": 360
+      },
+      "parameters": {},
+      "config": {},
+      "label": "ROC (Plotly)"
+    },
+    {
+      "id": "boundary",
+      "functionId": "mod:ml-lab::decision_boundary",
+      "position": {
+        "x": 1020,
+        "y": 540
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Boundary (matplotlib)"
+    },
+    {
+      "id": "compare",
+      "functionId": "mod:ml-lab::compare_models",
+      "position": {
+        "x": 680,
+        "y": 360
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Compare models"
+    },
+    {
+      "id": "scores",
+      "functionId": "mod:ml-lab::metric_rows",
+      "position": {
+        "x": 1020,
+        "y": 720
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Score rows"
+    },
+    {
+      "id": "history",
+      "functionId": "mod:ml-lab::history_rows",
+      "position": {
+        "x": 1020,
+        "y": 900
+      },
+      "parameters": {},
+      "config": {},
+      "label": "History rows"
+    },
+    {
+      "id": "summary",
+      "functionId": "mod:ml-lab::summary",
+      "position": {
+        "x": 1020,
+        "y": 1080
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Run summary"
+    },
+    {
+      "id": "save",
+      "functionId": "polymuse.native::db_insert",
+      "position": {
+        "x": 1360,
+        "y": 1080
+      },
+      "parameters": {
+        "table": "ml_runs"
+      },
+      "config": {},
+      "label": "Save run"
+    },
+    {
+      "id": "show_data",
+      "functionId": "polymuse.native::visual_output",
+      "position": {
+        "x": 1020,
+        "y": 1260
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Data"
+    },
+    {
+      "id": "show_curves",
+      "functionId": "polymuse.native::visual_output",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Training curves"
+    },
+    {
+      "id": "show_confusion",
+      "functionId": "polymuse.native::visual_output",
+      "position": {
+        "x": 1360,
+        "y": 420
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Confusion matrix"
+    },
+    {
+      "id": "show_roc",
+      "functionId": "polymuse.native::visual_output",
+      "position": {
+        "x": 1360,
+        "y": 1260
+      },
+      "parameters": {},
+      "config": {},
+      "label": "ROC curve"
+    },
+    {
+      "id": "show_boundary",
+      "functionId": "polymuse.native::visual_output",
+      "position": {
+        "x": 1360,
+        "y": 1680
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Decision boundary"
+    },
+    {
+      "id": "show_compare",
+      "functionId": "polymuse.native::visual_output",
+      "position": {
+        "x": 1020,
+        "y": 1680
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Model comparison (bar chart)"
+    },
+    {
+      "id": "show_scores",
+      "functionId": "polymuse.native::table_output",
+      "position": {
+        "x": 1360,
+        "y": 2100
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Scores"
+    },
+    {
+      "id": "show_history",
+      "functionId": "polymuse.native::visual_output",
+      "position": {
+        "x": 1360,
+        "y": 2520
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Training history (line chart)"
+    },
+    {
+      "id": "show_saved",
+      "functionId": "polymuse.native::json_output",
+      "position": {
+        "x": 1700,
+        "y": 1080
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Saved run"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_dataset_data_kind",
+      "sourceNodeId": "dataset",
+      "sourceOutput": "result",
+      "targetNodeId": "data",
+      "targetParameter": "kind"
+    },
+    {
+      "id": "e2_samples_data_samples",
+      "sourceNodeId": "samples",
+      "sourceOutput": "result",
+      "targetNodeId": "data",
+      "targetParameter": "samples"
+    },
+    {
+      "id": "e3_noise_data_noise",
+      "sourceNodeId": "noise",
+      "sourceOutput": "result",
+      "targetNodeId": "data",
+      "targetParameter": "noise"
+    },
+    {
+      "id": "e4_seed_data_seed",
+      "sourceNodeId": "seed",
+      "sourceOutput": "result",
+      "targetNodeId": "data",
+      "targetParameter": "seed"
+    },
+    {
+      "id": "e5_data_model_dataset",
+      "sourceNodeId": "data",
+      "sourceOutput": "result",
+      "targetNodeId": "model",
+      "targetParameter": "dataset"
+    },
+    {
+      "id": "e6_hidden_model_hidden",
+      "sourceNodeId": "hidden",
+      "sourceOutput": "result",
+      "targetNodeId": "model",
+      "targetParameter": "hidden"
+    },
+    {
+      "id": "e7_epochs_model_epochs",
+      "sourceNodeId": "epochs",
+      "sourceOutput": "result",
+      "targetNodeId": "model",
+      "targetParameter": "epochs"
+    },
+    {
+      "id": "e8_learning_rate_model_learning_rate",
+      "sourceNodeId": "learning_rate",
+      "sourceOutput": "result",
+      "targetNodeId": "model",
+      "targetParameter": "learning_rate"
+    },
+    {
+      "id": "e9_seed_model_seed",
+      "sourceNodeId": "seed",
+      "sourceOutput": "result",
+      "targetNodeId": "model",
+      "targetParameter": "seed"
+    },
+    {
+      "id": "e10_data_scatter_dataset",
+      "sourceNodeId": "data",
+      "sourceOutput": "result",
+      "targetNodeId": "scatter",
+      "targetParameter": "dataset"
+    },
+    {
+      "id": "e11_model_curves_training",
+      "sourceNodeId": "model",
+      "sourceOutput": "result",
+      "targetNodeId": "curves",
+      "targetParameter": "training"
+    },
+    {
+      "id": "e12_model_confusion_training",
+      "sourceNodeId": "model",
+      "sourceOutput": "result",
+      "targetNodeId": "confusion",
+      "targetParameter": "training"
+    },
+    {
+      "id": "e13_model_roc_training",
+      "sourceNodeId": "model",
+      "sourceOutput": "result",
+      "targetNodeId": "roc",
+      "targetParameter": "training"
+    },
+    {
+      "id": "e14_data_boundary_dataset",
+      "sourceNodeId": "data",
+      "sourceOutput": "result",
+      "targetNodeId": "boundary",
+      "targetParameter": "dataset"
+    },
+    {
+      "id": "e15_model_boundary_training",
+      "sourceNodeId": "model",
+      "sourceOutput": "result",
+      "targetNodeId": "boundary",
+      "targetParameter": "training"
+    },
+    {
+      "id": "e16_data_compare_dataset",
+      "sourceNodeId": "data",
+      "sourceOutput": "result",
+      "targetNodeId": "compare",
+      "targetParameter": "dataset"
+    },
+    {
+      "id": "e17_seed_compare_seed",
+      "sourceNodeId": "seed",
+      "sourceOutput": "result",
+      "targetNodeId": "compare",
+      "targetParameter": "seed"
+    },
+    {
+      "id": "e18_model_scores_training",
+      "sourceNodeId": "model",
+      "sourceOutput": "result",
+      "targetNodeId": "scores",
+      "targetParameter": "training"
+    },
+    {
+      "id": "e19_model_history_training",
+      "sourceNodeId": "model",
+      "sourceOutput": "result",
+      "targetNodeId": "history",
+      "targetParameter": "training"
+    },
+    {
+      "id": "e20_model_summary_training",
+      "sourceNodeId": "model",
+      "sourceOutput": "result",
+      "targetNodeId": "summary",
+      "targetParameter": "training"
+    },
+    {
+      "id": "e21_summary_save_row",
+      "sourceNodeId": "summary",
+      "sourceOutput": "result",
+      "targetNodeId": "save",
+      "targetParameter": "row"
+    },
+    {
+      "id": "e22_scatter_show_data_value",
+      "sourceNodeId": "scatter",
+      "sourceOutput": "result",
+      "targetNodeId": "show_data",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e23_curves_show_curves_value",
+      "sourceNodeId": "curves",
+      "sourceOutput": "result",
+      "targetNodeId": "show_curves",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e24_confusion_show_confusion_value",
+      "sourceNodeId": "confusion",
+      "sourceOutput": "result",
+      "targetNodeId": "show_confusion",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e25_roc_show_roc_value",
+      "sourceNodeId": "roc",
+      "sourceOutput": "result",
+      "targetNodeId": "show_roc",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e26_boundary_show_boundary_value",
+      "sourceNodeId": "boundary",
+      "sourceOutput": "result",
+      "targetNodeId": "show_boundary",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e27_compare_show_compare_value",
+      "sourceNodeId": "compare",
+      "sourceOutput": "result",
+      "targetNodeId": "show_compare",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e28_scores_show_scores_value",
+      "sourceNodeId": "scores",
+      "sourceOutput": "result",
+      "targetNodeId": "show_scores",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e29_history_show_history_value",
+      "sourceNodeId": "history",
+      "sourceOutput": "result",
+      "targetNodeId": "show_history",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e30_save_show_saved_value",
+      "sourceNodeId": "save",
+      "sourceOutput": "result",
+      "targetNodeId": "show_saved",
+      "targetParameter": "value"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "app": {
+    "title": "Train a neural network",
+    "description": "Pick a dataset and the network's size, then train it and see how it learned.",
+    "inputs": [
+      "dataset",
+      "samples",
+      "noise",
+      "hidden",
+      "epochs",
+      "learning_rate"
+    ],
+    "outputs": [
+      "show_boundary",
+      "show_curves",
+      "show_confusion",
+      "show_roc",
+      "show_compare",
+      "show_scores"
+    ]
+  }
+}

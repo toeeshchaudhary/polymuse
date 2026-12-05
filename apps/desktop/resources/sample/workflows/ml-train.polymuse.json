@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_ml_train",
+  "name": "ml-train",
+  "description": "POST /api/ml/train {dataset, samples, hidden, epochs, learning_rate}: trains the network, saves the run and returns its scores, history and decision-boundary image.",
+  "services": [
+    {
+      "id": "mod:ml-lab",
+      "name": "ml-lab",
+      "language": "python",
+      "integration": "mcp",
+      "endpoint": "http://127.0.0.1:0/mcp",
+      "enabled": true,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "req",
+      "functionId": "polymuse.native::http_trigger",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "method": "POST",
+        "path": "/api/ml/train",
+        "sample": {
+          "dataset": "moons",
+          "samples": 400,
+          "hidden": 16,
+          "epochs": 600,
+          "learning_rate": 0.5
+        }
+      },
+      "config": {}
+    },
+    {
+      "id": "data",
+      "functionId": "mod:ml-lab::make_dataset",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "parameters": {
+        "noise": 0.2,
+        "seed": 1
+      },
+      "config": {},
+      "label": "Make dataset"
+    },
+    {
+      "id": "model",
+      "functionId": "mod:ml-lab::train",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "parameters": {
+        "seed": 1
+      },
+      "config": {},
+      "label": "Train network"
+    },
+    {
+      "id": "summary",
+      "functionId": "mod:ml-lab::summary",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Run summary"
+    },
+    {
+      "id": "save",
+      "functionId": "polymuse.native::db_insert",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "parameters": {
+        "table": "ml_runs"
+      },
+      "config": {},
+      "label": "Save run"
+    },
+    {
+      "id": "report",
+      "functionId": "mod:ml-lab::report",
+      "position": {
+        "x": 1020,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Report"
+    },
+    {
+      "id": "body",
+      "functionId": "polymuse.native::merge",
+      "position": {
+        "x": 1700,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Report + saved id"
+    },
+    {
+      "id": "reply",
+      "functionId": "polymuse.native::http_response",
+      "position": {
+        "x": 2040,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_req_data_kind",
+      "sourceNodeId": "req",
+      "sourceOutput": "result",
+      "targetNodeId": "data",
+      "targetParameter": "kind",
+      "propertyPath": [
+        "body",
+        "dataset"
+      ]
+    },
+    {
+      "id": "e2_req_data_samples",
+      "sourceNodeId": "req",
+      "sourceOutput": "result",
+      "targetNodeId": "data",
+      "targetParameter": "samples",
+      "propertyPath": [
+        "body",
+        "samples"
+      ]
+    },
+    {
+      "id": "e3_data_model_dataset",
+      "sourceNodeId": "data",
+      "sourceOutput": "result",
+      "targetNodeId": "model",
+      "targetParameter": "dataset"
+    },
+    {
+      "id": "e4_req_model_hidden",
+      "sourceNodeId": "req",
+      "sourceOutput": "result",
+      "targetNodeId": "model",
+      "targetParameter": "hidden",
+      "propertyPath": [
+        "body",
+        "hidden"
+      ]
+    },
+    {
+      "id": "e5_req_model_epochs",
+      "sourceNodeId": "req",
+      "sourceOutput": "result",
+      "targetNodeId": "model",
+      "targetParameter": "epochs",
+      "propertyPath": [
+        "body",
+        "epochs"
+      ]
+    },
+    {
+      "id": "e6_req_model_learning_rate",
+      "sourceNodeId": "req",
+      "sourceOutput": "result",
+      "targetNodeId": "model",
+      "targetParameter": "learning_rate",
+      "propertyPath": [
+        "body",
+        "learning_rate"
+      ]
+    },
+    {
+      "id": "e7_model_summary_training",
+      "sourceNodeId": "model",
+      "sourceOutput": "result",
+      "targetNodeId": "summary",
+      "targetParameter": "training"
+    },
+    {
+      "id": "e8_summary_save_row",
+      "sourceNodeId": "summary",
+      "sourceOutput": "result",
+      "targetNodeId": "save",
+      "targetParameter": "row"
+    },
+    {
+      "id": "e9_data_report_dataset",
+      "sourceNodeId": "data",
+      "sourceOutput": "result",
+      "targetNodeId": "report",
+      "targetParameter": "dataset"
+    },
+    {
+      "id": "e10_model_report_training",
+      "sourceNodeId": "model",
+      "sourceOutput": "result",
+      "targetNodeId": "report",
+      "targetParameter": "training"
+    },
+    {
+      "id": "e11_report_body_a",
+      "sourceNodeId": "report",
+      "sourceOutput": "result",
+      "targetNodeId": "body",
+      "targetParameter": "a"
+    },
+    {
+      "id": "e12_save_body_b",
+      "sourceNodeId": "save",
+      "sourceOutput": "result",
+      "targetNodeId": "body",
+      "targetParameter": "b"
+    },
+    {
+      "id": "e13_body_reply_body",
+      "sourceNodeId": "body",
+      "sourceOutput": "result",
+      "targetNodeId": "reply",
+      "targetParameter": "body"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

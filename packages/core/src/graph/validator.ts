@@ -107,7 +107,11 @@ export function validateWorkflow(graph: GraphLike, resolve: FunctionResolver): V
         const srcDef = src ? resolve(src.functionId) : undefined;
         if (srcDef && !edge.propertyPath?.length) {
           // Module functions take lists and objects through text parameters (encoded as JSON).
-          const jsonText = def.invocation === "mcp" && p.type.type === "string" && ["array", "object", "unknown"].includes(srcDef.output.type);
+          const jsonText =
+            (def.invocation === "mcp" && p.type.type === "string" && ["array", "object", "unknown"].includes(srcDef.output.type)) ||
+            // ...and return them as text that Polymuse decodes, so a "str" result can feed a list or object input.
+            // (If it turns out to be plain text, the run says so at that node.)
+            (srcDef.invocation === "mcp" && srcDef.output.type === "string" && ["array", "object"].includes(p.type.type));
           const c = jsonText ? "compatible" : checkCompatibility(srcDef.output, p.type);
           if (c === "incompatible") {
             problems.push({

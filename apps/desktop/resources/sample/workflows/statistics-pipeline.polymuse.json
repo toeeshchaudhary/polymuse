@@ -11,8 +11,8 @@
       "integration": "mcp",
       "endpoint": "http://127.0.0.1:0/mcp",
       "enabled": true,
-      "createdAt": "2026-12-05T06:57:15.522Z",
-      "updatedAt": "2026-12-05T06:57:15.522Z"
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
     },
     {
       "id": "mod:typescript-transforms",
@@ -21,8 +21,8 @@
       "integration": "mcp",
       "endpoint": "http://127.0.0.1:0/mcp",
       "enabled": true,
-      "createdAt": "2026-12-05T06:57:15.522Z",
-      "updatedAt": "2026-12-05T06:57:15.522Z"
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
     }
   ],
   "nodes": [
@@ -159,6 +159,6 @@
     "y": 40,
     "zoom": 0.7
   },
-  "createdAt": "2026-12-05T09:00:00.000Z",
-  "updatedAt": "2026-12-05T09:00:00.000Z"
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
 }

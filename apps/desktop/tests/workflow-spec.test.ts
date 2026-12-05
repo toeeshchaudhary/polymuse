@@ -123,3 +123,29 @@ describe("workflow specs", () => {
     expect(c.warnings[0]).toMatch(/has 2 triggers/);
   });
 });
+
+describe("tool arguments", () => {
+  it("accepts lists and objects a model sent as JSON text", async () => {
+    const { decodeJsonArgs } = await import("../src/main/muse/tools");
+    const spec = { type: "function", function: { name: "t", description: "", parameters: { type: "object", properties: { changes: { type: "array" }, inputs: { type: "object" }, name: { type: "string" } } } } };
+    expect(decodeJsonArgs(spec as never, { changes: '[{"op":"remove","id":"a"}]', inputs: '{"x":1}', name: "[keep]" })).toEqual({ changes: [{ op: "remove", id: "a" }], inputs: { x: 1 }, name: "[keep]" });
+    expect(decodeJsonArgs(spec as never, { changes: "not json", inputs: "[1]" })).toEqual({ changes: "not json", inputs: "[1]" });
+  });
+});
+
+describe("model retries", () => {
+  it("waits out a rate limit (Retry-After) and sends again", async () => {
+    const { withRetry } = await import("../src/main/muse/model");
+    const answers = [new Response("slow down", { status: 429, headers: { "retry-after": "0.01" } }), new Response("ok", { status: 200 })];
+    const waits: number[] = [];
+    const res = await withRetry(async () => answers.shift()!, undefined, (s) => waits.push(s));
+    expect(res.status).toBe(200);
+    expect(waits).toEqual([0.01]);
+  });
+  it("returns other errors straight away", async () => {
+    const { withRetry } = await import("../src/main/muse/model");
+    let calls = 0;
+    const res = await withRetry(async () => (calls++, new Response("bad key", { status: 401 })));
+    expect([res.status, calls]).toEqual([401, 1]);
+  });
+});

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_notes_list",
+  "name": "notes-list",
+  "description": "GET /api/notes: every note, newest first.",
+  "services": [],
+  "nodes": [
+    {
+      "id": "req",
+      "functionId": "polymuse.native::http_trigger",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "method": "GET",
+        "path": "/api/notes"
+      },
+      "config": {}
+    },
+    {
+      "id": "find",
+      "functionId": "polymuse.native::db_find",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "parameters": {
+        "table": "notes",
+        "order": "id desc",
+        "limit": 200
+      },
+      "config": {},
+      "label": "All notes"
+    },
+    {
+      "id": "reply",
+      "functionId": "polymuse.native::http_response",
+      "position": {
+        "x": 340,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_find_reply_body",
+      "sourceNodeId": "find",
+      "sourceOutput": "result",
+      "targetNodeId": "reply",
+      "targetParameter": "body"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

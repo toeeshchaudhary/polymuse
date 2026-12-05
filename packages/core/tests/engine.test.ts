@@ -122,6 +122,12 @@ describe("validator", () => {
     );
     expect(r.problems.some((p) => p.code === "INCOMPATIBLE_TYPES")).toBe(true);
   });
+  it("lets a module's text result (JSON) feed a list input, but not a graft's", () => {
+    const pyRows: FunctionDefinition = { ...defs[5], id: "py::rows", serviceId: "py", invocation: "mcp", parameters: [] };
+    const withRows = (id: string) => (id === "py::rows" ? pyRows : resolve(id));
+    const r = validateWorkflow({ nodes: [node("a", "py::rows"), node("b", "py::avg")], edges: [edge("e1", "a", "b", "numbers")] }, withRows);
+    expect(r.problems.filter((p) => p.code === "INCOMPATIBLE_TYPES")).toEqual([]);
+  });
 });
 
 describe("compatibility", () => {

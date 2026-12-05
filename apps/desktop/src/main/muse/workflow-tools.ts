@@ -4,7 +4,7 @@
  * workflow-spec.ts, so Muse changes a few nodes without rewriting (or re-laying out) the rest.
  */
 import { readFileSync } from "node:fs";
-import type { FunctionDefinition, WorkflowDocument } from "@polymuse/core";
+import type { FunctionDefinition, WorkflowDocument, WorkflowValue } from "@polymuse/core";
 import { parseWorkflowDocument } from "@polymuse/core";
 import { McpConnection, nativeFunctions, toolToFunction } from "@polymuse/integrations";
 import { breakingForApps, matchPath, type WorkflowContract } from "@polymuse/runtime";
@@ -391,7 +391,7 @@ export const WORKFLOW_TOOLS: { spec: ToolSpec; run(a: Args, ctx: ToolContext): P
     async run(a, ctx) {
       const rt = runtime(ctx);
       const url = new URL(String(a.path ?? "/"), "http://x");
-      const r = await rt.runner.handleRoute({ method: String(a.method ?? "GET"), path: url.pathname, query: Object.fromEntries(url.searchParams), body: a.body ?? null, headers: { "content-type": "application/json" } });
+      const r = await rt.runner.handleRoute({ method: String(a.method ?? "GET"), path: url.pathname, query: Object.fromEntries(url.searchParams), body: jsonBody(a.body), headers: { "content-type": "application/json" } });
       const body = clip(json(r.body), 4000);
       return { ok: r.status < 500, title: `${String(a.method).toUpperCase()} ${url.pathname} → ${r.status}`, content: `${r.status}\n${body}`, detail: body };
     }
@@ -415,3 +415,15 @@ export const WORKFLOW_TOOLS: { spec: ToolSpec; run(a: Args, ctx: ToolContext): P
     }
   }
 ];
+
+/** A route body as an app would send it: JSON text sent by the model is the parsed value. */
+function jsonBody(v: unknown): WorkflowValue {
+  if (typeof v === "string" && /^\s*[[{]/.test(v)) {
+    try {
+      return JSON.parse(v) as WorkflowValue;
+    } catch {
+      /* plain text */
+    }
+  }
+  return (v ?? null) as WorkflowValue;
+}

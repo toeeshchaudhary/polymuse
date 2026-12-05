@@ -15,6 +15,13 @@
       "language": "typescript",
       "entry": "src/transformations.ts",
       "className": "Transformations"
+    },
+    {
+      "name": "ml-lab",
+      "dir": "modules/ml-lab",
+      "language": "python",
+      "entry": "ml_lab.py",
+      "className": "MlLab"
     }
   ]
 }

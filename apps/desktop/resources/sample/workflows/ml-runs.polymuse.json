@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_ml_runs",
+  "name": "ml-runs",
+  "description": "GET /api/ml/runs: the latest saved training runs.",
+  "services": [],
+  "nodes": [
+    {
+      "id": "req",
+      "functionId": "polymuse.native::http_trigger",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "method": "GET",
+        "path": "/api/ml/runs"
+      },
+      "config": {}
+    },
+    {
+      "id": "query",
+      "functionId": "polymuse.native::db_query",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "parameters": {
+        "sql": "SELECT id, dataset, hidden, epochs, learning_rate, accuracy, auc, created_at FROM ml_runs ORDER BY id DESC LIMIT 25"
+      },
+      "config": {},
+      "label": "Latest runs"
+    },
+    {
+      "id": "reply",
+      "functionId": "polymuse.native::http_response",
+      "position": {
+        "x": 340,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_query_reply_body",
+      "sourceNodeId": "query",
+      "sourceOutput": "result",
+      "targetNodeId": "reply",
+      "targetParameter": "body"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

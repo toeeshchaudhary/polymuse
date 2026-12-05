@@ -79,6 +79,30 @@ async function failure(res: Response): Promise<ModelError> {
   return new ModelError(`The model endpoint answered ${res.status}: ${body.slice(0, 400)}${hint}`, res.status);
 }
 
+const RETRYABLE = new Set([429, 502, 503, 529]);
+
+/**
+ * Rate limits and overloaded providers are routine (Cerebras answers 429 when a busy turn passes its
+ * tokens-per-minute limit). Wait as long as the provider asks (Retry-After) or back off, then send
+ * the same request again; give up after about two minutes in total, or at once on Stop.
+ */
+export async function withRetry(send: () => Promise<Response>, signal?: AbortSignal, onWait?: (seconds: number, status: number) => void): Promise<Response> {
+  let waited = 0;
+  for (let attempt = 0; ; attempt++) {
+    const res = await send();
+    if (!RETRYABLE.has(res.status) || waited >= 120 || signal?.aborted) return res;
+    const asked = Number(res.headers.get("retry-after"));
+    const seconds = Math.min(60, Number.isFinite(asked) && asked > 0 ? asked : Math.min(30, 2 ** (attempt + 1)));
+    await res.body?.cancel().catch(() => undefined);
+    onWait?.(seconds, res.status);
+    await new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, seconds * 1000);
+      signal?.addEventListener("abort", () => (clearTimeout(t), resolve()), { once: true });
+    });
+    waited += seconds;
+  }
+}
+
 /** One non-streaming request. Used by the settings "Test" button. */
 export async function complete(cfg: ModelConfig, messages: ChatMessage[], tools: ToolSpec[], signal?: AbortSignal) {
   const res = await fetch(endpoint(cfg.baseUrl), {
@@ -119,13 +143,13 @@ export async function stream(
       }),
       signal
     });
-  let res = await post(!noStreamOptions.has(url));
+  let res = await withRetry(() => post(!noStreamOptions.has(url)), signal);
   if (res.status === 400 && !noStreamOptions.has(url)) {
     // Some OpenAI-compatible servers reject stream_options. Retry once without it.
     const body = await res.text();
     if (/stream_options|include_usage|unrecognized|unknown|extra/i.test(body)) {
       noStreamOptions.add(url);
-      res = await post(false);
+      res = await withRetry(() => post(false), signal);
     } else res = new Response(body, { status: 400, statusText: res.statusText, headers: res.headers });
   }
   if (!res.ok) throw await failure(res);

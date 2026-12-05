@@ -137,11 +137,15 @@ function moduleState(ctx: ToolContext, name: string): GatewayState {
   return st;
 }
 
+/** Recent Gateway output without its ASCII banner, with error lines pulled to the top. */
 function logTail(ctx: ToolContext, name: string, n = 25): string {
-  return (ctx.gateways()?.logs(name) ?? [])
-    .slice(-n)
+  const lines = (ctx.gateways()?.logs(name) ?? [])
     .map((l) => l.text)
-    .join("\n");
+    .filter((t) => t.trim() && !/^[\s|_\\/`'(),.<>-]*$/.test(t) && !/^\s*\\__,|^\s*__\/ \||^\s*\|___\//.test(t));
+  const recent = lines.slice(-n);
+  const errors = lines.filter((t) => /\[Error\]|Error:|Error |Exception|Traceback|denied|quota/i.test(t)).slice(-6);
+  const extra = errors.filter((e) => !recent.includes(e));
+  return [...(extra.length ? ["Errors:", ...extra, "---"] : []), ...recent].join("\n");
 }
 
 /** Waits until the module's Gateway settles (running or failed), allowing for a pending auto-restart. */
@@ -270,6 +274,7 @@ const TOOLS: ToolDef[] = [
       const p = need(ctx);
       const rel = String(a.path);
       if (ctx.autonomy() === "ask" && !(await ctx.approve(`Write ${rel}?`))) throw new Error("The user declined this write.");
+      guardWorkflowFile(rel, String(a.content));
       const abs = p.resolve(rel);
       ctx.snapshot.record(abs);
       const before = ctx.snapshot.originals.get(abs);
@@ -293,8 +298,10 @@ const TOOLS: ToolDef[] = [
       const count = old ? text.split(old).length - 1 : 0;
       if (count !== 1) throw new Error(count === 0 ? `old_string was not found in ${rel}. Read the file again and copy the text exactly.` : `old_string matches ${count} times in ${rel}; include more context so it is unique.`);
       if (ctx.autonomy() === "ask" && !(await ctx.approve(`Edit ${rel}?`))) throw new Error("The user declined this edit.");
+      const next = text.replace(old, String(a.new_string));
+      guardWorkflowFile(rel, next);
       ctx.snapshot.record(p.resolve(rel));
-      await p.write(rel, text.replace(old, String(a.new_string)));
+      await p.write(rel, next);
       return { ok: true, title: `Edited ${rel}`, content: `Edited ${rel}`, detail: `- ${old}\n+ ${String(a.new_string)}` };
     }
   },
@@ -493,6 +500,35 @@ function validate(spec: ToolSpec, args: Args): string | null {
   return null;
 }
 
+/** A workflow file written by hand must still load; otherwise point at the tools made for it. */
+function guardWorkflowFile(rel: string, content: string) {
+  if (!/(^|\/)workflows\/[^/]+\.polymuse\.json$/.test(rel.replace(/\\/g, "/"))) return;
+  let parsed: ReturnType<typeof parseWorkflowDocument>;
+  try {
+    parsed = parseWorkflowDocument(JSON.parse(content));
+  } catch (e) {
+    throw new Error(`Not written: ${rel} would not be valid JSON (${e instanceof Error ? e.message : e}). Change workflows with edit_workflow or save_workflow instead of editing the file.`);
+  }
+  if (!parsed.ok) throw new Error(`Not written: ${rel} would not be a valid workflow (${parsed.issues.slice(0, 4).join("; ")}). Change workflows with edit_workflow or save_workflow instead of editing the file.`);
+}
+
+/** Models often send a list or object argument as JSON text ("[{…}]"); accept it as what the schema asks for. */
+export function decodeJsonArgs(spec: ToolSpec, args: Args): Args {
+  const props = (spec.function.parameters as { properties?: Record<string, { type?: string }> }).properties ?? {};
+  const out: Args = { ...args };
+  for (const [k, v] of Object.entries(out)) {
+    const want = props[k]?.type;
+    if (typeof v !== "string" || (want !== "array" && want !== "object")) continue;
+    try {
+      const parsed = JSON.parse(v);
+      if (want === "array" ? Array.isArray(parsed) : parsed && typeof parsed === "object" && !Array.isArray(parsed)) out[k] = parsed;
+    } catch {
+      /* leave it: validation explains */
+    }
+  }
+  return out;
+}
+
 export async function runTool(name: string, rawArgs: string, ctx: ToolContext): Promise<ToolOutcome> {
   const tool = TOOLS.find((t) => t.spec.function.name === name);
   if (!tool) return { ok: false, title: `Unknown tool ${name}`, content: `There is no tool called ${name}.` };
@@ -502,6 +538,7 @@ export async function runTool(name: string, rawArgs: string, ctx: ToolContext): 
   } catch {
     return { ok: false, title: `${name}: invalid arguments`, content: "The arguments were not valid JSON (possibly cut off). Send the call again with complete JSON." };
   }
+  args = decodeJsonArgs(tool.spec, args);
   const problem = validate(tool.spec, args);
   if (problem) return { ok: false, title: `${name}: invalid arguments`, content: problem };
   try {

@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_weather_now",
+  "name": "weather-now",
+  "description": "Current weather for one place from the free Open-Meteo API (no key). Other workflows reuse it.",
+  "services": [],
+  "nodes": [
+    {
+      "id": "place",
+      "functionId": "polymuse.native::json_input",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "value": {
+          "city": "London",
+          "latitude": 51.5072,
+          "longitude": -0.1276
+        }
+      },
+      "config": {},
+      "label": "Place"
+    },
+    {
+      "id": "url",
+      "functionId": "polymuse.native::template",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "parameters": {
+        "template": "https://api.open-meteo.com/v1/forecast?latitude={{latitude}}&longitude={{longitude}}&current=temperature_2m,wind_speed_10m"
+      },
+      "config": {},
+      "label": "Build URL"
+    },
+    {
+      "id": "fetch",
+      "functionId": "polymuse.native::http_request",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Open-Meteo"
+    },
+    {
+      "id": "reading",
+      "functionId": "polymuse.native::merge",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Place + reading"
+    },
+    {
+      "id": "show",
+      "functionId": "polymuse.native::json_output",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Reading",
+      "key": "reading"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_place_url_values",
+      "sourceNodeId": "place",
+      "sourceOutput": "result",
+      "targetNodeId": "url",
+      "targetParameter": "values"
+    },
+    {
+      "id": "e2_url_fetch_url",
+      "sourceNodeId": "url",
+      "sourceOutput": "result",
+      "targetNodeId": "fetch",
+      "targetParameter": "url"
+    },
+    {
+      "id": "e3_place_reading_a",
+      "sourceNodeId": "place",
+      "sourceOutput": "result",
+      "targetNodeId": "reading",
+      "targetParameter": "a"
+    },
+    {
+      "id": "e4_fetch_reading_b",
+      "sourceNodeId": "fetch",
+      "sourceOutput": "result",
+      "targetNodeId": "reading",
+      "targetParameter": "b",
+      "propertyPath": [
+        "body",
+        "current"
+      ]
+    },
+    {
+      "id": "e5_reading_show_value",
+      "sourceNodeId": "reading",
+      "sourceOutput": "result",
+      "targetNodeId": "show",
+      "targetParameter": "value"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

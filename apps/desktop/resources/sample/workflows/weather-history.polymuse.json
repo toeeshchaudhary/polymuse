@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_weather_history",
+  "name": "weather-history",
+  "description": "GET /api/weather: stored readings per city (latest, min, max, average).",
+  "services": [],
+  "nodes": [
+    {
+      "id": "req",
+      "functionId": "polymuse.native::http_trigger",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "method": "GET",
+        "path": "/api/weather"
+      },
+      "config": {}
+    },
+    {
+      "id": "query",
+      "functionId": "polymuse.native::db_query",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "parameters": {
+        "sql": "SELECT city, (SELECT temperature FROM weather_readings w2 WHERE w2.city = w.city ORDER BY observed_at DESC LIMIT 1) AS latest, MIN(temperature) AS min, MAX(temperature) AS max, ROUND(AVG(temperature), 1) AS average, COUNT(*) AS readings FROM weather_readings w GROUP BY city ORDER BY city"
+      },
+      "config": {},
+      "label": "Per-city summary"
+    },
+    {
+      "id": "reply",
+      "functionId": "polymuse.native::http_response",
+      "position": {
+        "x": 340,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_query_reply_body",
+      "sourceNodeId": "query",
+      "sourceOutput": "result",
+      "targetNodeId": "reply",
+      "targetParameter": "body"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

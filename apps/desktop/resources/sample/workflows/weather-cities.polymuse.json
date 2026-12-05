@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_weather_cities",
+  "name": "weather-cities",
+  "description": "Runs weather-now once per city (For each) and charts the temperatures.",
+  "services": [],
+  "nodes": [
+    {
+      "id": "cities",
+      "functionId": "polymuse.native::json_input",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "value": [
+          {
+            "city": "London",
+            "latitude": 51.5072,
+            "longitude": -0.1276
+          },
+          {
+            "city": "Tokyo",
+            "latitude": 35.6762,
+            "longitude": 139.6503
+          },
+          {
+            "city": "New York",
+            "latitude": 40.7128,
+            "longitude": -74.006
+          },
+          {
+            "city": "Sydney",
+            "latitude": -33.8688,
+            "longitude": 151.2093
+          }
+        ]
+      },
+      "config": {},
+      "label": "Cities"
+    },
+    {
+      "id": "each",
+      "functionId": "polymuse.native::for_each",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "parameters": {
+        "workflow": "weather-now",
+        "as": "place"
+      },
+      "config": {},
+      "label": "For each city"
+    },
+    {
+      "id": "chart",
+      "functionId": "polymuse.native::visual_output",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Temperatures"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_cities_each_items",
+      "sourceNodeId": "cities",
+      "sourceOutput": "result",
+      "targetNodeId": "each",
+      "targetParameter": "items"
+    },
+    {
+      "id": "e2_each_chart_value",
+      "sourceNodeId": "each",
+      "sourceOutput": "result",
+      "targetNodeId": "chart",
+      "targetParameter": "value"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

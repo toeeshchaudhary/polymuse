@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_notes_create",
+  "name": "notes-create",
+  "description": "POST /api/notes: checks the title, stores the note and returns it (201), or explains what's missing (400).",
+  "services": [],
+  "nodes": [
+    {
+      "id": "req",
+      "functionId": "polymuse.native::http_trigger",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "method": "POST",
+        "path": "/api/notes",
+        "sample": {
+          "title": "First note",
+          "body": "Made on the canvas",
+          "tag": "demo"
+        }
+      },
+      "config": {}
+    },
+    {
+      "id": "title",
+      "functionId": "polymuse.native::extract_property",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "parameters": {
+        "path": "body.title",
+        "fallback": ""
+      },
+      "config": {},
+      "label": "Title"
+    },
+    {
+      "id": "missing",
+      "functionId": "polymuse.native::compare",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "parameters": {
+        "op": "is empty"
+      },
+      "config": {},
+      "label": "Title missing?"
+    },
+    {
+      "id": "reject",
+      "functionId": "polymuse.native::if",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "parameters": {
+        "value": {
+          "error": "A note needs a title."
+        }
+      },
+      "config": {},
+      "label": "If missing"
+    },
+    {
+      "id": "accept",
+      "functionId": "polymuse.native::if_not",
+      "position": {
+        "x": 1020,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Otherwise"
+    },
+    {
+      "id": "save",
+      "functionId": "polymuse.native::db_insert",
+      "position": {
+        "x": 1360,
+        "y": 180
+      },
+      "parameters": {
+        "table": "notes"
+      },
+      "config": {},
+      "label": "Insert note"
+    },
+    {
+      "id": "bad",
+      "functionId": "polymuse.native::http_response",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "parameters": {
+        "status": 400
+      },
+      "config": {},
+      "label": "400 Bad request"
+    },
+    {
+      "id": "created",
+      "functionId": "polymuse.native::http_response",
+      "position": {
+        "x": 1700,
+        "y": 180
+      },
+      "parameters": {
+        "status": 201
+      },
+      "config": {},
+      "label": "201 Created"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_req_title_value",
+      "sourceNodeId": "req",
+      "sourceOutput": "result",
+      "targetNodeId": "title",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e2_title_missing_a",
+      "sourceNodeId": "title",
+      "sourceOutput": "result",
+      "targetNodeId": "missing",
+      "targetParameter": "a"
+    },
+    {
+      "id": "e3_missing_reject_condition",
+      "sourceNodeId": "missing",
+      "sourceOutput": "result",
+      "targetNodeId": "reject",
+      "targetParameter": "condition"
+    },
+    {
+      "id": "e4_missing_accept_condition",
+      "sourceNodeId": "missing",
+      "sourceOutput": "result",
+      "targetNodeId": "accept",
+      "targetParameter": "condition"
+    },
+    {
+      "id": "e5_req_accept_value",
+      "sourceNodeId": "req",
+      "sourceOutput": "result",
+      "targetNodeId": "accept",
+      "targetParameter": "value",
+      "propertyPath": [
+        "body"
+      ]
+    },
+    {
+      "id": "e6_accept_save_row",
+      "sourceNodeId": "accept",
+      "sourceOutput": "result",
+      "targetNodeId": "save",
+      "targetParameter": "row"
+    },
+    {
+      "id": "e7_reject_bad_body",
+      "sourceNodeId": "reject",
+      "sourceOutput": "result",
+      "targetNodeId": "bad",
+      "targetParameter": "body"
+    },
+    {
+      "id": "e8_save_created_body",
+      "sourceNodeId": "save",
+      "sourceOutput": "result",
+      "targetNodeId": "created",
+      "targetParameter": "body"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

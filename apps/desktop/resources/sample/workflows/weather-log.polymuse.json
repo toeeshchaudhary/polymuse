@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_weather_log",
+  "name": "weather-log",
+  "description": "Every 30 minutes (switch it on in the trigger), records each city's weather in weather_readings. A reading already stored is skipped, so it is safe to run again.",
+  "services": [],
+  "nodes": [
+    {
+      "id": "every",
+      "functionId": "polymuse.native::schedule_trigger",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "every": "30m",
+        "enabled": false
+      },
+      "config": {},
+      "label": "Every 30 min"
+    },
+    {
+      "id": "fetch",
+      "functionId": "polymuse.native::call_workflow",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "parameters": {
+        "workflow": "weather-cities"
+      },
+      "config": {},
+      "label": "Fetch all cities"
+    },
+    {
+      "id": "store",
+      "functionId": "polymuse.native::db_execute",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "parameters": {
+        "sql": "INSERT OR IGNORE INTO weather_readings (city, temperature, wind, observed_at)\nSELECT json_extract(value, '$.city'), json_extract(value, '$.temperature_2m'), json_extract(value, '$.wind_speed_10m'), json_extract(value, '$.time')\nFROM json_each(?)"
+      },
+      "config": {},
+      "label": "Store readings"
+    },
+    {
+      "id": "json",
+      "functionId": "polymuse.native::to_string",
+      "position": {
+        "x": 340,
+        "y": 180
+      },
+      "parameters": {},
+      "config": {},
+      "label": "As JSON text"
+    },
+    {
+      "id": "stored",
+      "functionId": "polymuse.native::json_output",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {},
+      "label": "Stored"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_fetch_json_value",
+      "sourceNodeId": "fetch",
+      "sourceOutput": "result",
+      "targetNodeId": "json",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e2_json_store_params",
+      "sourceNodeId": "json",
+      "sourceOutput": "result",
+      "targetNodeId": "store",
+      "targetParameter": "params"
+    },
+    {
+      "id": "e3_store_stored_value",
+      "sourceNodeId": "store",
+      "sourceOutput": "result",
+      "targetNodeId": "stored",
+      "targetParameter": "value"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

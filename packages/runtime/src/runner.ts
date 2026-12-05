@@ -184,8 +184,11 @@ export class WorkflowRunner {
 
   contract(name: string, doc = this.load(name)): WorkflowContract {
     const byPos = (a: WorkflowNode, b: WorkflowNode) => a.position.y - b.position.y || a.position.x - b.position.x;
-    const order = (ids: string[] | undefined, nodes: WorkflowNode[]) =>
-      ids?.length ? ids.map((id) => nodes.find((n) => n.id === id)).filter((n): n is WorkflowNode => !!n) : [...nodes].sort(byPos);
+    // The app view's lists set the order (what its form shows first); the API still has every input and output.
+    const order = (ids: string[] | undefined, nodes: WorkflowNode[]) => {
+      const listed = (ids ?? []).map((id) => nodes.find((n) => n.id === id)).filter((n): n is WorkflowNode => !!n);
+      return [...listed, ...[...nodes].sort(byPos).filter((n) => !listed.includes(n))];
+    };
     const live = doc.nodes.filter((n) => !n.config?.disabled);
     const inputs = order(doc.app?.inputs, live.filter(isInput));
     const outputs = order(doc.app?.outputs, live.filter(isOutput));
@@ -268,6 +271,9 @@ export class WorkflowRunner {
         if (block && block in TRIGGERS) {
           // The trigger that fired gets what it received; the others stay quiet so their branches skip.
           if (opts.trigger?.node === n.id) return { ...n, parameters: { ...n.parameters, [TRIGGERS[block]]: opts.trigger.value } };
+          // Run by hand (Muse, the API, the CLI, another workflow): a scheduled job runs now, as if its
+          // time had come. HTTP routes stay quiet; they run when a request arrives (or test_route).
+          if (!opts.trigger && block === "schedule_trigger") return { ...n, parameters: { ...n.parameters, event: { firedAt: new Date().toISOString(), manual: true } } };
           return { ...n, parameters: { ...n.parameters, [TRIGGERS[block]]: { inactive: true } } };
         }
         return n;

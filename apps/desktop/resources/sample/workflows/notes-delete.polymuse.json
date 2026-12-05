@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_notes_delete",
+  "name": "notes-delete",
+  "description": "DELETE /api/notes/:id: removes one note.",
+  "services": [],
+  "nodes": [
+    {
+      "id": "req",
+      "functionId": "polymuse.native::http_trigger",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "method": "DELETE",
+        "path": "/api/notes/:id"
+      },
+      "config": {}
+    },
+    {
+      "id": "remove",
+      "functionId": "polymuse.native::db_delete",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "parameters": {
+        "table": "notes"
+      },
+      "config": {},
+      "label": "Delete note"
+    },
+    {
+      "id": "reply",
+      "functionId": "polymuse.native::http_response",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1_req_remove_where",
+      "sourceNodeId": "req",
+      "sourceOutput": "result",
+      "targetNodeId": "remove",
+      "targetParameter": "where",
+      "propertyPath": [
+        "params"
+      ]
+    },
+    {
+      "id": "e2_remove_reply_body",
+      "sourceNodeId": "remove",
+      "sourceOutput": "result",
+      "targetNodeId": "reply",
+      "targetParameter": "body"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.75
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

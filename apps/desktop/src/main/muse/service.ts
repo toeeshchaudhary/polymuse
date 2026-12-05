@@ -294,12 +294,13 @@ export class MuseService {
         new Promise<boolean>((resolve) => {
           if (abort.signal.aborted) return resolve(false);
           const id = randomUUID();
-          this.upsert({ id, kind: "approval", message, status: "pending" });
+          // Register before announcing it, so an answer that comes straight back isn't lost.
           this.approvals.set(id, (allow) => {
             this.approvals.delete(id);
             this.upsert({ id, kind: "approval", message, status: allow ? "allowed" : "denied" });
             resolve(allow);
           });
+          this.upsert({ id, kind: "approval", message, status: "pending" });
         })
     };
 

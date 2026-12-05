@@ -8,6 +8,8 @@
 import { spawn, execFile, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import net from "node:net";
+import { mkdirSync, rmSync } from "node:fs";
+import path from "node:path";
 import type { GatewayLogLine, GatewayState, ModuleManifest } from "@polymuse/ide-protocol";
 import { LANGUAGES, refreshPath } from "./languages";
 import type { GgInfo } from "@polymuse/ide-protocol";
@@ -92,10 +94,11 @@ export class GatewayManager extends EventEmitter {
 
     await refreshPath();
     await this.allocatePorts(gw);
+    const envCtx = { envDir: this.project.resolve(path.join(".polymuse", "venvs", m.name)) };
     if (lang.build) {
       this.set(gw, { status: "building", error: undefined });
       try {
-        await lang.build(dir, (line) => this.log(gw, "system", line));
+        await lang.build(dir, (line) => this.log(gw, "system", line), envCtx);
       } catch (e) {
         if (attempt !== gw.attempt) return;
         const msg = e instanceof Error ? e.message : String(e);
@@ -122,11 +125,16 @@ export class GatewayManager extends EventEmitter {
     ];
     this.set(gw, { status: gw.state.status === "restarting" ? "restarting" : "starting", error: undefined });
     this.log(gw, "system", `$ gg ${args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ")}`);
+    // Gateway copies the module into a temp folder on every start and never removes it. Give it
+    // one of its own, emptied here, so those copies don't pile up in the system temp directory.
+    const tmp = path.join(this.project.runDir(m.name), "tmp");
+    rmSync(tmp, { recursive: true, force: true });
+    mkdirSync(tmp, { recursive: true });
     const child = spawn(gg.path, args, {
       cwd: this.project.runDir(m.name),
       windowsHide: true,
       detached: process.platform !== "win32",
-      env: { ...process.env, ...(lang.env ? await lang.env() : {}), NO_COLOR: "1" }
+      env: { ...process.env, ...(lang.env ? await lang.env(dir, envCtx) : {}), TMPDIR: tmp, TEMP: tmp, TMP: tmp, NO_COLOR: "1" }
     });
     gw.child = child;
     gw.stopping = false;

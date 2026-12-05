@@ -248,7 +248,8 @@ export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Pro
         fetch(url, {
         method,
         headers: hasBody ? { "content-type": "application/json" } : undefined,
-        body: hasBody ? JSON.stringify(a.body) : undefined,
+        // A body sent as JSON text goes as it is; anything else is encoded once.
+        body: hasBody ? (typeof a.body === "string" && isJsonText(a.body) ? a.body : JSON.stringify(a.body)) : undefined,
         signal: AbortSignal.any([ctx.signal, AbortSignal.timeout(30_000)])
       });
       // One retry if the server was mid-restart (connection refused or reset).
@@ -375,3 +376,12 @@ export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Pro
     }
   }
 ];
+
+function isJsonText(s: string): boolean {
+  try {
+    JSON.parse(s);
+    return /^\s*[[{]/.test(s);
+  } catch {
+    return false;
+  }
+}

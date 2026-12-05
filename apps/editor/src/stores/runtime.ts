@@ -8,6 +8,37 @@ import {
 import { adapters, bus, functions, host, results, services, whenSettled } from "../lib/runtime";
 import type { HostState } from "@polymuse/integrations";
 import { useWorkspace } from "./workspace";
+import { useProject } from "./project";
+
+/**
+ * A run started right after a project opens (an app view's auto-run, Ctrl+Enter, Muse) can come
+ * before a module's Gateway is up or its functions are discovered. Wait for those modules, while
+ * they are still on their way, instead of failing with "function not available".
+ */
+async function waitForModules(doc: { nodes: { functionId: string }[] }, say: (m: string) => void, signal: AbortSignal, maxMs = 180_000) {
+  const pending = () => {
+    const gws = useProject.getState().gateways;
+    const mods = new Set<string>();
+    for (const n of doc.nodes) {
+      const m = /^mod:([^:]+)::/.exec(n.functionId)?.[1];
+      if (!m || functions.resolve(n.functionId)) continue;
+      const gw = gws[m];
+      // Building/starting, or just up and not discovered yet. A failed or stopped module won't come,
+      // and one that has been running a while simply doesn't have that function.
+      if (gw && (gw.status === "building" || gw.status === "starting" || gw.status === "restarting" || (gw.status === "running" && Date.now() - gw.since < 15_000))) mods.add(m);
+    }
+    return [...mods];
+  };
+  const t0 = Date.now();
+  let told = false;
+  for (let list = pending(); list.length && Date.now() - t0 < maxMs && !signal.aborted; list = pending()) {
+    if (!told) {
+      say(`Waiting for ${list.join(", ")} to start…`);
+      told = true;
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+}
 
 export interface LogEntry {
   seq: number;
@@ -63,6 +94,7 @@ export const useRuntime = create<RuntimeState>((set, get) => ({
     }
     set({ running: true, runStatus: "running" });
     await whenSettled();
+    await waitForModules(useWorkspace.getState().toDocument(), (m) => get().notify(m, "info"), abort.signal);
     const doc = useWorkspace.getState().toDocument();
     try {
       const summary = await executeWorkflow(doc, {

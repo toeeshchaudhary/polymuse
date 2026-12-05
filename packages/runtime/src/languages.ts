@@ -14,7 +14,8 @@
  *   JSON text. Every template shows the pattern.
  */
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { LanguageInfo, ModuleLanguage, ModuleManifest, GatewayRuntime } from "@polymuse/ide-protocol";
 import { writeNodeDeclarations } from "./node-declarations";
@@ -30,13 +31,22 @@ export interface LanguageSpec {
   /** Files to create for a new module, keyed by module-relative path. */
   scaffold(name: string): { entry: string; className: string; files: Record<string, string> };
   /** Build before hosting; throws with compiler output on failure. */
-  build?(moduleDir: string, log: (line: string) => void): Promise<void>;
+  build?(moduleDir: string, log: (line: string) => void, ctx?: BuildContext): Promise<void>;
   /** Absolute path gg's `--modules` should point at. */
   target(moduleDir: string, m: ModuleManifest): string;
   /** Changes to these module-relative paths never trigger a rebuild. */
   ignore: RegExp;
-  /** Extra environment for the gg process (e.g. the PHP runtime library). */
-  env?(): Promise<Record<string, string>>;
+  /** Extra environment for the gg process (e.g. the PHP runtime library, a module's venv). */
+  env?(moduleDir: string, ctx?: BuildContext): Promise<Record<string, string>>;
+}
+
+export interface BuildContext {
+  /**
+   * A per-module folder outside the module (e.g. <project>/.polymuse/venvs/<module>) for
+   * installed packages. Never inside the module: Gateway copies the module folder to a temp
+   * directory on every start, so a venv there would be copied (hundreds of MB) each time.
+   */
+  envDir: string;
 }
 
 /**
@@ -182,6 +192,63 @@ const javaBin = (tool: string) => {
   return home && existsSync(path.join(home, "bin", exe)) ? path.join(home, "bin", exe) : tool;
 };
 
+/**
+ * Python packages: a module lists them in pyproject.toml `dependencies` (or requirements.txt)
+ * and they are installed into the module's own virtualenv (BuildContext.envDir) before it starts. gg runs the system
+ * Python, so the venv's site-packages reach it through PYTHONPATH. That works where a global
+ * `pip install` is refused (PEP 668 distros such as Arch, Debian, Homebrew).
+ */
+export function pythonDependencies(moduleDir: string): { list: string[]; requirements: string | null } {
+  const req = path.join(moduleDir, "requirements.txt");
+  const requirements = existsSync(req) ? req : null;
+  const list: string[] = [];
+  const pyproject = path.join(moduleDir, "pyproject.toml");
+  if (existsSync(pyproject)) {
+    const text = readFileSync(pyproject, "utf8");
+    // The [project] table's dependencies array; enough TOML for what scaffolds and Muse write.
+    const m = /^\s*dependencies\s*=\s*\[([\s\S]*?)\]/m.exec(text.slice(Math.max(0, text.indexOf("[project]"))));
+    if (m) for (const q of m[1].matchAll(/["']([^"']+)["']/g)) list.push(q[1].trim());
+  }
+  return { list: list.filter(Boolean), requirements };
+}
+
+function venvSitePackages(venv: string): string | null {
+  const win = path.join(venv, "Lib", "site-packages");
+  if (existsSync(win)) return win;
+  const lib = path.join(venv, "lib");
+  if (!existsSync(lib)) return null;
+  const py = readdirSync(lib).find((d) => d.startsWith("python"));
+  return py && existsSync(path.join(lib, py, "site-packages")) ? path.join(lib, py, "site-packages") : null;
+}
+
+async function pythonCommand(): Promise<string> {
+  for (const c of process.platform === "win32" ? ["python", "py", "python3"] : ["python3", "python"]) {
+    if (await probe(c, ["--version"])) return c;
+  }
+  throw new Error("Python 3 not found on PATH. Install it from python.org.");
+}
+
+const installing = new Map<string, Promise<void>>();
+
+async function installPython(dir: string, venv: string, log: (line: string) => void): Promise<void> {
+  const deps = pythonDependencies(dir);
+  if (!deps.list.length && !deps.requirements) return;
+  const stampInput = JSON.stringify([deps.list, deps.requirements ? readFileSync(deps.requirements, "utf8") : ""]);
+  const stamp = createHash("sha256").update(stampInput).digest("hex");
+  const stampFile = path.join(venv, ".polymuse-deps");
+  if (existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp) return;
+  if (!existsSync(venv)) {
+    log("Creating a virtualenv for this module's packages…");
+    await exec(await pythonCommand(), ["-m", "venv", venv], dir, 180_000);
+  }
+  const vpy = process.platform === "win32" ? path.join(venv, "Scripts", "python.exe") : path.join(venv, "bin", "python");
+  const args = ["-m", "pip", "install", "--disable-pip-version-check", "-q", ...deps.list, ...(deps.requirements ? ["-r", deps.requirements] : [])];
+  log(`Installing ${[...deps.list, ...(deps.requirements ? ["requirements.txt"] : [])].join(", ")} (first time can take a few minutes)…`);
+  await exec(vpy, args, dir, 15 * 60_000);
+  writeFileSync(stampFile, stamp);
+  log("Packages installed.");
+}
+
 const python: LanguageSpec = {
   id: "python",
   label: "Python",
@@ -224,6 +291,19 @@ class ${cls}:
 `
       }
     };
+  },
+  build(dir, log, ctx) {
+    const venv = ctx?.envDir ?? path.join(dir, ".venv");
+    // A watcher restart and an explicit restart can overlap: never run two pips on one venv.
+    const run = (installing.get(venv) ?? Promise.resolve()).catch(() => undefined).then(() => installPython(dir, venv, log));
+    installing.set(venv, run);
+    return run;
+  },
+  async env(dir, ctx): Promise<Record<string, string>> {
+    const site = venvSitePackages(ctx?.envDir ?? path.join(dir, ".venv"));
+    if (!site) return {};
+    const prior = process.env.PYTHONPATH;
+    return { PYTHONPATH: prior ? `${site}${path.delimiter}${prior}` : site };
   },
   target: (dir, m) => path.join(dir, m.entry),
   ignore: /(^|\/)(__pycache__|\.venv|venv|\.graftcode)(\/|$)/

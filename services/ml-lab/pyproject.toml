@@ -1,0 +1,6 @@
+[project]
+name = "polymuse-ml-lab"
+version = "1.0.0"
+description = "Polymuse sample: train and plot a small neural network, hosted by Graftcode Gateway"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scikit-learn", "plotly", "matplotlib"]

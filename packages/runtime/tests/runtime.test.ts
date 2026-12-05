@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { WorkflowDocument, WorkflowNode } from "@polymuse/core";
-import { ProjectRuntime, contractChanges, matchPath, parseDotEnv, renderClient, splitSql, type ProjectLike } from "../src";
+import { ProjectRuntime, contractChanges, matchPath, parseDotEnv, pythonDependencies, renderClient, splitSql, type ProjectLike } from "../src";
 
 const N = (n: string) => `polymuse.native::${n}`;
 const roots: string[] = [];
@@ -106,6 +106,31 @@ describe("project runtime", () => {
     expect((await rt.runner.handleRoute({ method: "GET", path: "/api/nope" })).status).toBe(404);
   });
 
+  it("runs a scheduled job when it is run by hand, but leaves HTTP routes alone", async () => {
+    const job = workflow(
+      "nightly",
+      [
+        node("tick", "schedule_trigger", { every: "1d", enabled: false }),
+        node("title", "template", { template: "ran at {{firedAt}}" }),
+        node("row", "json_input", { value: { title: "from the job", done: 0 } }),
+        node("save", "db_insert", { table: "todos" }),
+        node("route", "http_trigger", { path: "/api/nightly" }),
+        node("reply", "http_response")
+      ],
+      [edge("tick", "title", "values"), edge("row", "save", "row"), edge("route", "reply", "body")]
+    );
+    const { rt } = project({ "db/schema.sql": SCHEMA, "workflows/nightly.polymuse.json": job });
+    rt.start();
+    await rt.runner.run("nightly", {}, { source: "api" });
+    const rec = rt.runner.recentRuns("nightly")[0];
+    const status = (id: string) => rec.results.find((x) => x.nodeId === id)?.status;
+    expect(status("tick")).toBe("success");
+    expect(status("title")).toBe("success");
+    expect(status("save")).toBe("success");
+    expect(status("reply")).toBe("skipped");
+    expect(rec.status).toBe("success");
+  });
+
   it("calls workflows from workflows, once per item with For each", async () => {
     const double = workflow(
       "double",
@@ -202,5 +227,23 @@ describe("helpers", () => {
     const c = { name: "price-quote", description: "Prices a basket", endpoint: "", inputs: [{ id: "items", node: "i", label: "Items", type: "list", default: [] }], outputs: [], routes: [{ method: "GET", path: "/api/q", node: "r" }], schedules: [], trivial: false };
     expect(renderClient([c], "import { runWorkflow } from './x';")).toContain('"GET /api/q": "price-quote"');
     expect(contractChanges([c], [])).toEqual([{ workflow: "price-quote", problems: ["the workflow price-quote was deleted or renamed"], removedRoutes: ["GET /api/q"] }]);
+  });
+});
+
+describe("python packages", () => {
+  it("reads dependencies from pyproject.toml's [project] table and notices requirements.txt", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "pm-py-"));
+    try {
+      writeFileSync(
+        path.join(dir, "pyproject.toml"),
+        '[build-system]\nrequires = ["setuptools"]\n\n[project]\nname = "x"\ndependencies = [\n  "numpy>=2",\n  \'scikit-learn\',\n  "plotly",\n]\n'
+      );
+      expect(pythonDependencies(dir)).toEqual({ list: ["numpy>=2", "scikit-learn", "plotly"], requirements: null });
+      writeFileSync(path.join(dir, "requirements.txt"), "pandas\n");
+      writeFileSync(path.join(dir, "pyproject.toml"), '[project]\nname = "x"\ndependencies = []\n');
+      expect(pythonDependencies(dir)).toEqual({ list: [], requirements: path.join(dir, "requirements.txt") });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

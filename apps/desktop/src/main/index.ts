@@ -35,6 +35,7 @@ import {
 } from "./deploy";
 import { DiscordPresence } from "./discord";
 import { checkPage } from "./page-check";
+import { MuseDriver } from "./muse-driver";
 import { appTemplate } from "./muse/app-template";
 import { ExtensionManager } from "./extensions/manager";
 import { fetchDetails, fetchIcon, searchExtensions } from "./extensions/registry";
@@ -182,7 +183,10 @@ const muse = new MuseService({
     const p = requireProject();
     return startDeploy(p.root, req, true, (e) => send(IPC.deployEvent, e));
   },
-  emitItem: (item) => send(IPC.museItem, item),
+  emitItem: (item) => {
+    send(IPC.museItem, item);
+    driver?.onItem(item);
+  },
   emitBusy: (busy) => {
     send(IPC.museBusy, busy);
     discord.refresh();
@@ -191,6 +195,8 @@ const muse = new MuseService({
   emitUsage: (usage) => send(IPC.museUsage, usage),
   sessionsDir: () => path.join(app.getPath("userData"), "muse-sessions")
 });
+
+const driver = MuseDriver.fromEnv(muse);
 
 function requireProject(): Project {
   if (!project) throw new Error("No project is open");
@@ -466,6 +472,27 @@ app.whenReady().then(async () => {
     dialog.showErrorBox("Polymuse", `The editor build is missing at ${rendererDir}. Run: bun run --filter @polymuse/editor build`);
   }
   await createWindow();
+  if (driver) {
+    // Scripted runs must not be throttled when the window is behind others.
+    win?.webContents.setBackgroundThrottling(false);
+    void driver.run({
+      openProject: (root) => openProject(root),
+      open: (target) => send(IPC.museOpen, target),
+      capture: async (file) => {
+        if (!win) return;
+        if (win.getSize()[0] < 1400) win.setSize(1600, 1000);
+        win.show();
+        win.focus();
+        writeFileSync(file, (await win.webContents.capturePage()).toPNG());
+      },
+      scroll: async (y) => {
+        await win?.webContents.executeJavaScript(
+          `(() => { const els = [...document.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 50 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)); els.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight); if (els[0]) els[0].scrollTop = ${Number(y)}; })()`
+        );
+      },
+      quit: () => app.quit()
+    });
+  }
 });
 
 let quitting = false;

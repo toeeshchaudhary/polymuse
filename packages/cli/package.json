@@ -7,7 +7,9 @@
   "bin": {
     "polymuse": "dist/cli.js"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs && node dist/cli.js",
@@ -15,10 +17,10 @@
   },
   "dependencies": {
     "@polymuse/deploy-client": "workspace:^",
-    "@polymuse/runtime": "workspace:^"
+    "@polymuse/runtime": "workspace:^",
+    "esbuild": "^0.28.2"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "esbuild": "^0.28.2"
+    "@types/node": "^26.6.11"
   }
 }

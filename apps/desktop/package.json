@@ -11,9 +11,9 @@
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --dev && electron .",
     "start": "electron .",
-    "sample": "node scripts/sample.mjs",
-    "dist": "bun run --filter @polymuse/editor build && node scripts/sample.mjs && node scripts/build.mjs && electron-builder --win --publish never",
-    "dist:linux": "bun run --filter @polymuse/editor build && node scripts/sample.mjs && node scripts/build.mjs && electron-builder --linux --publish never",
+    "sample": "bun scripts/sample.ts",
+    "dist": "bun run --filter @polymuse/editor build && bun scripts/sample.ts && node scripts/build.mjs && electron-builder --win --publish never",
+    "dist:linux": "bun run --filter @polymuse/editor build && bun scripts/sample.ts && node scripts/build.mjs && electron-builder --linux --publish never",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

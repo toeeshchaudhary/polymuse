@@ -1,6 +1,7 @@
 import { wirePresence } from "./presence";
 import { wireApps } from "../stores/apps";
 import { loadRuns, wireRuns } from "../stores/runs";
+import { wireMuse } from "../stores/muse";
 /**
  * Desktop mode: the open project, its modules' Gateways, and workflow files.
  *
@@ -244,6 +245,8 @@ export async function bootstrapDesktop() {
   wirePresence();
   wireApps();
   wireRuns();
+  // Muse can open workflows, files and previews while its panel is closed.
+  wireMuse();
 
   desktop.gateways.onState((s) => {
     useProject.getState().setGateway(s);
