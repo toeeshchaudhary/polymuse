@@ -32,13 +32,19 @@ interface Gateway {
   attempt: number;
 }
 
-function portFree(port: number): Promise<boolean> {
+function portFreeOn(port: number, host: string): Promise<boolean> {
   return new Promise((resolve) => {
     const srv = net.createServer();
-    srv.once("error", () => resolve(false));
+    srv.once("error", (e: NodeJS.ErrnoException) => resolve(e.code === "EADDRNOTAVAIL" || e.code === "EAFNOSUPPORT"));
     srv.once("listening", () => srv.close(() => resolve(true)));
-    srv.listen(port, "0.0.0.0");
+    srv.listen(port, host);
   });
+}
+
+/** A port is free only if nothing holds it on loopback or on every interface (Windows lets these overlap). */
+async function portFree(port: number): Promise<boolean> {
+  for (const host of ["127.0.0.1", "0.0.0.0", "::1"]) if (!(await portFreeOn(port, host))) return false;
+  return true;
 }
 
 export class GatewayManager extends EventEmitter {
@@ -88,7 +94,10 @@ export class GatewayManager extends EventEmitter {
         if (attempt !== gw.attempt) return;
         const msg = e instanceof Error ? e.message : String(e);
         for (const line of msg.split(/\r?\n/)) this.log(gw, "stderr", line);
-        return this.fail(gw, `Build failed: ${msg.split(/\r?\n/)[0]}`);
+        // The first line is often just "Determining projects to restore…": surface the real error line.
+        const lines = msg.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const reason = lines.find((l) => /\berror\b/i.test(l)) ?? lines[lines.length - 1] ?? "unknown error";
+        return this.fail(gw, `Build failed: ${reason}`);
       }
       if (attempt !== gw.attempt) return;
     }
