@@ -80,7 +80,11 @@ function killTree(child: ChildProcess) {
 export class AppProcesses extends EventEmitter {
   private procs = new Map<string, Proc>();
 
-  constructor(private root: string) {
+  constructor(
+    private root: string,
+    /** Extra environment for app processes (the workflow API address and token). */
+    private extraEnv: () => Record<string, string> = () => ({})
+  ) {
     super();
   }
 
@@ -174,6 +178,7 @@ export class AppProcesses extends EventEmitter {
       cwd: dir,
       env: {
         ...process.env,
+        ...this.extraEnv(),
         PORT: String(port),
         BROWSER: "none",
         FORCE_COLOR: "0",

@@ -21,6 +21,7 @@ import { getSettings, rememberProject, updateSettings } from "./settings";
 import { DiscordPresence } from "./discord";
 import { AppProcesses } from "./apps";
 import { checkPage } from "./page-check";
+import { WorkflowApi } from "./workflow-api";
 import { appTemplate } from "./muse/app-template";
 
 /**
@@ -57,10 +58,19 @@ function send(channel: string, ...args: unknown[]) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
 }
 
+// Workflows as a back end for full-stack apps (see workflow-api.ts).
+const workflowApi = new WorkflowApi({
+  project: () => project,
+  gateways: () => gateways,
+  onEvent: (e, workflow) => {
+    if (e.type === "log") send(IPC.workflowApiLog, { ...e, message: `[API ${workflow}] ${e.message}` });
+  }
+});
+
 let apps: AppProcesses | null = null;
 function startApps(root: string) {
   apps?.stopAll();
-  apps = new AppProcesses(root);
+  apps = new AppProcesses(root, () => workflowApi.env());
   apps.on("state", (s) => send(IPC.appsState, s));
   apps.on("log", (l) => send(IPC.appsLog, l));
 }
@@ -117,6 +127,7 @@ const muse = new MuseService({
   projectsDir: () => path.join(app.getPath("documents"), "Polymuse"),
   apps: () => apps,
   checkPage: (url, opts) => checkPage(url, opts),
+  workflowContracts: () => workflowApi.contracts(),
   emitItem: (item) => send(IPC.museItem, item),
   emitBusy: (busy) => {
     send(IPC.museBusy, busy);
@@ -304,6 +315,7 @@ app.whenReady().then(async () => {
     log: (m) => console.log(`[host] ${m}`)
   });
   registerIpc();
+  await workflowApi.start();
   discord.refresh();
 
   const last = getSettings().lastProject;
@@ -328,6 +340,7 @@ app.on("before-quit", (e) => {
   terminals.killAll();
   muse.stop();
   apps?.stopAll();
+  workflowApi.close();
   discord.disconnect(true);
   void Promise.all([gateways?.disposeAll(), host?.close()]).finally(() => app.quit());
 });
