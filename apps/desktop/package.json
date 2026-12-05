@@ -1,0 +1,91 @@
+{
+  "name": "@polymuse/desktop",
+  "productName": "Polymuse",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Polymuse desktop IDE: write functions in any Graftcode language, wire them, run them.",
+  "author": "Toeesh Chaudhary",
+  "license": "MIT",
+  "main": "dist/main/index.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --dev && electron .",
+    "start": "electron .",
+    "sample": "node scripts/sample.mjs",
+    "dist": "pnpm --filter @polymuse/editor build && node scripts/sample.mjs && node scripts/build.mjs && electron-builder --win",
+    "dist:linux": "pnpm --filter @polymuse/editor build && node scripts/sample.mjs && node scripts/build.mjs && electron-builder --linux",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "node-pty": "^1.1.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@polymuse/core": "workspace:^",
+    "@polymuse/execution-host": "workspace:^",
+    "@polymuse/ide-protocol": "workspace:^",
+    "@polymuse/integrations": "workspace:^",
+    "@types/ws": "^8.18.2",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.polymuse.ide",
+    "productName": "Polymuse",
+    "directories": {
+      "output": "dist-installer",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../editor/dist",
+        "to": "renderer"
+      },
+      {
+        "from": "resources/sample",
+        "to": "sample"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**",
+      "node_modules/esbuild/**",
+      "node_modules/@esbuild/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Polymuse-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "artifactName": "Polymuse-${version}.${ext}"
+    },
+    "npmRebuild": false,
+    "electronDist": "node_modules/electron/dist"
+  },
+  "optionalDependencies": {
+    "@esbuild/win32-x64": "0.28.2",
+    "@esbuild/linux-x64": "0.28.2"
+  }
+}
