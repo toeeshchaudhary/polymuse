@@ -69,7 +69,17 @@ export async function checkPage(url: string, opts: { waitMs?: number; script?: s
   let snap = { title: "", text: "", controls: [] as string[] };
   try {
     if (opts.script) await w.webContents.executeJavaScript(`(async () => { ${opts.script} })()`);
-    if (opts.script) await new Promise((r) => setTimeout(r, 800));
+    if (opts.script) {
+      // A click often starts async work (a workflow run, a fetch): wait until the page text stops changing.
+      let prev = "";
+      let stable = 0;
+      for (const end = Date.now() + 6_000; Date.now() < end && stable < 3; ) {
+        await new Promise((r) => setTimeout(r, 400));
+        const now = await w.webContents.executeJavaScript("document.body?.innerText || ''").catch(() => prev);
+        stable = now === prev ? stable + 1 : 0;
+        prev = now;
+      }
+    }
     snap = await w.webContents.executeJavaScript(`(() => {
       const label = (el) => {
         const t = el.tagName.toLowerCase();
