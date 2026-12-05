@@ -1,0 +1,43 @@
+{
+  "title": "Choose Polymuse's visual world",
+  "question": "This roll ran degraded (telemetry off: no challengers, no quality-bar boards). It assigned the Conductor's Score. Keep it, take the pick, take the category standard, or re-roll.",
+  "options": [
+    {
+      "id": "assigned",
+      "kind": "assigned",
+      "label": "The Conductor's Score",
+      "kicker": "THE ROLL",
+      "lineage": "orchestral full scores: Henle/Bärenreiter Urtext engraving, section brackets, rehearsal marks",
+      "thesis": "Every language is a voice: a run reads like a full score, sections bracketed, stages lettered, played in time.",
+      "palette": ["#0d1117", "#1d3557", "#e9e4d8", "#c9a227", "#b23a48"],
+      "materials": ["engraved hairline rules", "boxed rehearsal letters", "section brackets", "tabular numerals"],
+      "viewport": "A standard IDE shell (side rail, explorer, tabbed editor/canvas, inspector, bottom panel) on a deep ink ground with an Urtext-blue rail. The signature move: the run trace is set as a full score, with one bracketed staff per language (Python, Node, Java…), each invocation a duration bar on a shared time axis, and boxed rehearsal letters A, B, C marking topological stages on both canvas nodes and trace.",
+      "risk": "If the score idea leaks past the trace into ornament (staves, clefs, notes), it turns into a costume; it must stay a timing-and-grouping grammar."
+    },
+    {
+      "id": "model-pick",
+      "kind": "pick",
+      "kicker": "IMPECCABLE’S PICK",
+      "label": "Transit Network Diagram",
+      "lineage": "Beck/Vignelli schematic metro maps and their wayfinding systems",
+      "thesis": "Languages are lines, functions are stations, a cross-language edge is an interchange.",
+      "palette": ["#101214", "#f2f2ee", "#e4002b", "#0098d4", "#00a650", "#ffd100"],
+      "materials": ["45° schematic geometry", "station ticks and interchange rings", "signage sans", "line-colour bullets"],
+      "viewport": "Same standard IDE shell on a near-black ground. The signature move: edges route at 0/45/90° in each language's line colour, nodes sit as stations with tick marks, cross-language edges draw interchange rings, and the service list reads as a line diagram with live status per station.",
+      "risk": "Highly familiar for node-graph tools and the strongest grounded candidate, so it is also where many runs in this category land."
+    }
+  ],
+  "reroll": { "registers": ["safer", "bolder"] },
+  "buildPath": { "value": "code" },
+  "canon": true,
+  "canonCard": {
+    "kind": "canon",
+    "label": "The category standard",
+    "thesis": "A VS Code–style dark IDE with an n8n-style node canvas, executed impeccably.",
+    "palette": ["#1e1e1e", "#252526", "#d4d4d4", "#3794ff"],
+    "materials": ["flat panels", "one blue accent", "rounded node cards"],
+    "viewport": "The arrangement every developer expects, at full craft.",
+    "risk": "Indistinguishable from the competition by design."
+  },
+  "steer": true
+}
