@@ -1,0 +1,311 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_transaction_analysis",
+  "name": "transaction-analysis",
+  "description": "Python (MCP) statistics → TypeScript (generated Graft) risk scoring → TypeScript (MCP) report. Outliers are a statistical signal, not proof of fraud.",
+  "services": [
+    {
+      "id": "mod:python-analytics",
+      "name": "python-analytics",
+      "language": "python",
+      "integration": "mcp",
+      "endpoint": "http://127.0.0.1:0/mcp",
+      "enabled": true,
+      "createdAt": "2026-12-04T20:10:35.724Z",
+      "updatedAt": "2026-12-04T20:10:35.724Z"
+    },
+    {
+      "id": "mod:typescript-transforms",
+      "name": "typescript-transforms",
+      "language": "typescript",
+      "integration": "mcp",
+      "endpoint": "http://127.0.0.1:0/mcp",
+      "enabled": true,
+      "createdAt": "2026-12-04T20:10:35.724Z",
+      "updatedAt": "2026-12-04T20:10:35.724Z"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "values",
+      "functionId": "polymuse.native::array_input",
+      "label": "Transaction Values",
+      "position": {
+        "x": 0,
+        "y": 260
+      },
+      "parameters": {
+        "value": [
+          1200,
+          1450,
+          1100,
+          980,
+          1340,
+          1250,
+          1180,
+          1420,
+          1600,
+          1150,
+          1240,
+          15000
+        ]
+      },
+      "config": {}
+    },
+    {
+      "id": "avg",
+      "functionId": "mod:python-analytics::calculate_average",
+      "position": {
+        "x": 380,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "outliers",
+      "functionId": "mod:python-analytics::detect_outliers",
+      "position": {
+        "x": 380,
+        "y": 200
+      },
+      "parameters": {
+        "threshold": 2
+      },
+      "config": {}
+    },
+    {
+      "id": "sum",
+      "functionId": "mod:python-analytics::calculate_sum",
+      "position": {
+        "x": 380,
+        "y": 420
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "count_all",
+      "functionId": "polymuse.native::array_length",
+      "label": "Transaction Count",
+      "position": {
+        "x": 380,
+        "y": 600
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "count_out",
+      "functionId": "polymuse.native::array_length",
+      "label": "Anomaly Count",
+      "position": {
+        "x": 760,
+        "y": 240
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "risk",
+      "functionId": "mod:typescript-transforms::calculateRiskScore",
+      "position": {
+        "x": 1120,
+        "y": 300
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "level",
+      "functionId": "mod:typescript-transforms::classifyRisk",
+      "position": {
+        "x": 1480,
+        "y": 220
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "verdict",
+      "functionId": "mod:typescript-transforms::generateRiskReport",
+      "position": {
+        "x": 1840,
+        "y": 300
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "summary",
+      "functionId": "mod:typescript-transforms::generateSummary",
+      "position": {
+        "x": 1120,
+        "y": 40
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "risk_out",
+      "functionId": "polymuse.native::text_output",
+      "label": "Risk Output",
+      "position": {
+        "x": 2200,
+        "y": 300
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "report_out",
+      "functionId": "polymuse.native::text_output",
+      "label": "Report Output",
+      "position": {
+        "x": 1480,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "chart",
+      "functionId": "polymuse.native::chart_output",
+      "label": "Anomaly Chart",
+      "position": {
+        "x": 760,
+        "y": 520
+      },
+      "parameters": {},
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "sourceNodeId": "values",
+      "sourceOutput": "result",
+      "targetNodeId": "avg",
+      "targetParameter": "numbers"
+    },
+    {
+      "id": "e2",
+      "sourceNodeId": "values",
+      "sourceOutput": "result",
+      "targetNodeId": "outliers",
+      "targetParameter": "numbers"
+    },
+    {
+      "id": "e3",
+      "sourceNodeId": "values",
+      "sourceOutput": "result",
+      "targetNodeId": "sum",
+      "targetParameter": "numbers"
+    },
+    {
+      "id": "e4",
+      "sourceNodeId": "values",
+      "sourceOutput": "result",
+      "targetNodeId": "count_all",
+      "targetParameter": "array"
+    },
+    {
+      "id": "e5",
+      "sourceNodeId": "outliers",
+      "sourceOutput": "result",
+      "targetNodeId": "count_out",
+      "targetParameter": "array"
+    },
+    {
+      "id": "e6",
+      "sourceNodeId": "count_out",
+      "sourceOutput": "result",
+      "targetNodeId": "risk",
+      "targetParameter": "anomalyCount"
+    },
+    {
+      "id": "e7",
+      "sourceNodeId": "count_all",
+      "sourceOutput": "result",
+      "targetNodeId": "risk",
+      "targetParameter": "transactionCount"
+    },
+    {
+      "id": "e8",
+      "sourceNodeId": "risk",
+      "sourceOutput": "result",
+      "targetNodeId": "level",
+      "targetParameter": "score"
+    },
+    {
+      "id": "e9",
+      "sourceNodeId": "level",
+      "sourceOutput": "result",
+      "targetNodeId": "verdict",
+      "targetParameter": "level"
+    },
+    {
+      "id": "e10",
+      "sourceNodeId": "risk",
+      "sourceOutput": "result",
+      "targetNodeId": "verdict",
+      "targetParameter": "score"
+    },
+    {
+      "id": "e11",
+      "sourceNodeId": "sum",
+      "sourceOutput": "result",
+      "targetNodeId": "summary",
+      "targetParameter": "total"
+    },
+    {
+      "id": "e12",
+      "sourceNodeId": "avg",
+      "sourceOutput": "result",
+      "targetNodeId": "summary",
+      "targetParameter": "average"
+    },
+    {
+      "id": "e13",
+      "sourceNodeId": "count_out",
+      "sourceOutput": "result",
+      "targetNodeId": "summary",
+      "targetParameter": "anomalyCount"
+    },
+    {
+      "id": "e14",
+      "sourceNodeId": "verdict",
+      "sourceOutput": "result",
+      "targetNodeId": "risk_out",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e15",
+      "sourceNodeId": "summary",
+      "sourceOutput": "result",
+      "targetNodeId": "report_out",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e16",
+      "sourceNodeId": "values",
+      "sourceOutput": "result",
+      "targetNodeId": "chart",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e17",
+      "sourceNodeId": "outliers",
+      "sourceOutput": "result",
+      "targetNodeId": "chart",
+      "targetParameter": "highlight"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.7
+  },
+  "createdAt": "2026-12-05T09:00:00.000Z",
+  "updatedAt": "2026-12-05T09:00:00.000Z"
+}
