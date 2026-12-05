@@ -1,0 +1,164 @@
+name: Desktop release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      value: ${{ steps.patch.outputs.version }}
+    steps:
+      - id: patch
+        shell: bash
+        # Start at 0.3.1. Run numbers increase per push and stay the same on retries.
+        run: echo "version=0.3.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux
+            script: dist:linux
+          - os: windows-latest
+            platform: windows
+            script: dist
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install Linux build tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential python3 xvfb libfuse2
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build transforms
+        run: pnpm --filter polymuse-transformations build
+
+      - name: Set the version used by Electron and the installers
+        working-directory: apps/desktop
+        run: npm pkg set "version=$RELEASE_VERSION"
+
+      - name: Compile Linux node-pty for Electron
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        run: |
+          ELECTRON_VERSION=$(node -p "require('electron/package.json').version")
+          pnpm dlx @electron/rebuild@4.2.1 -f -w node-pty -v "$ELECTRON_VERSION" --module-dir .
+
+      - name: Package desktop app
+        run: pnpm --filter @polymuse/desktop "${{ matrix.script }}"
+
+      - name: Verify the AppImage
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop/dist-installer
+        run: |
+          set -euo pipefail
+          ls -la
+          APP=$(ls Polymuse-*.AppImage)
+          chmod +x "$APP"
+          ./"$APP" --appimage-extract >/dev/null
+          RES=squashfs-root/resources
+          test -f "$RES/app.asar"
+          test -d "$RES/renderer"
+          test -d "$RES/sample"
+          PTY=$(find "$RES/app.asar.unpacked" -path '*node-pty*' -name pty.node | while read -r f; do file "$f" | grep -q "ELF 64-bit" && echo "$f" && break; done)
+          test -n "$PTY"
+          echo "pty.node: $PTY"; file "$PTY" | grep -q "ELF 64-bit"
+          ESB=$(find "$RES/app.asar.unpacked" -path '*@esbuild/linux-x64*' -name esbuild -print -quit)
+          echo "esbuild: $ESB"; "$ESB" --version
+          # node-pty must spawn a shell under Electron's own runtime, not just Node's.
+          ELECTRON_RUN_AS_NODE=1 squashfs-root/polymuse -e "
+            const pty = require('$PWD/$(dirname "$(dirname "$(dirname "$PTY")")")');
+            const p = pty.spawn('/bin/sh', ['-c', 'echo pty-ok'], {});
+            let out = ''; p.onData(d => out += d);
+            p.onExit(() => { if (!out.includes('pty-ok')) { console.error('no output:', out); process.exit(1); } console.log('node-pty works in Electron'); process.exit(0); });
+          "
+          # The app starts and stays up.
+          xvfb-run -a squashfs-root/polymuse --no-sandbox > app.log 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+          sleep 15
+          if ! kill -0 "$APP_PID"; then cat app.log; exit 1; fi
+
+      - name: Verify the Windows package
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop/dist-installer
+        run: |
+          test -s "Polymuse-Setup-$RELEASE_VERSION.exe"
+          test -s win-unpacked/Polymuse.exe
+          test -s win-unpacked/resources/app.asar
+          test -d win-unpacked/resources/renderer
+          test -d win-unpacked/resources/sample
+          test -n "$(find win-unpacked/resources/app.asar.unpacked -path '*node-pty*win32-x64*' -name conpty.node -print -quit)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Polymuse-${{ matrix.platform }}-x64
+          path: |
+            apps/desktop/dist-installer/Polymuse-Setup-${{ env.RELEASE_VERSION }}.exe
+            apps/desktop/dist-installer/Polymuse-${{ env.RELEASE_VERSION }}.AppImage
+            apps/desktop/dist-installer/Polymuse-${{ env.RELEASE_VERSION }}.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_VERSION: ${{ needs.version.outputs.value }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Polymuse-*-x64
+          merge-multiple: true
+          path: release-assets
+
+      - name: Publish the GitHub release
+        shell: bash
+        run: |
+          tag="v$RELEASE_VERSION"
+          assets=(
+            "release-assets/Polymuse-Setup-$RELEASE_VERSION.exe"
+            "release-assets/Polymuse-$RELEASE_VERSION.AppImage"
+            "release-assets/Polymuse-$RELEASE_VERSION.tar.gz"
+          )
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+
+          if ! gh release view "$tag" --json isDraft,targetCommitish > release.json; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --generate-notes --title "Polymuse $tag"
+            gh release view "$tag" --json isDraft,targetCommitish > release.json
+          fi
+          if [[ $(jq -r .isDraft release.json) == true ]]; then
+            test "$(jq -r .targetCommitish release.json)" = "$GITHUB_SHA"
+            gh release upload "$tag" --clobber "${assets[@]}"
+            gh release edit "$tag" --draft=false
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"

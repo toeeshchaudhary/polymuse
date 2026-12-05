@@ -112,14 +112,19 @@ and Muse's tool calls. A Python function that returns `fig.to_json()` draws an i
 pnpm --filter @polymuse/editor build     # renderer
 pnpm --filter @polymuse/desktop build    # main + preload
 pnpm --filter @polymuse/desktop start    # opens the IDE; "Open the sample project" to try it
-pnpm --filter @polymuse/desktop dist     # Windows installer (NSIS) in apps/desktop/release/
+pnpm --filter @polymuse/desktop dist     # Windows installer (NSIS) in apps/desktop/dist-installer/
 pnpm --filter @polymuse/desktop dist:linux   # AppImage + tar.gz (build on Linux; node-pty is native).
-                                             # CI builds one too: Actions > Linux AppImage > Run workflow
 node apps/desktop/scripts/smoke.mjs                   # real-gg smoke test: sample, gateways, run, code tab, terminal, 5 languages
 node apps/desktop/scripts/muse-smoke.mjs              # Muse against a scripted mock model (no key needed)
 node apps/desktop/scripts/fullstack-smoke.mjs         # Muse builds, runs and previews a full-stack app (needs network)
 node apps/desktop/scripts/workflow-backend-smoke.mjs  # an app whose back end is a workflow
 ```
+
+Every push to `main` builds and publishes a patch release on GitHub with the
+Windows x64 installer and Linux x64 AppImage and archive. The Desktop release
+workflow starts at `v0.3.1` and uses the workflow run number for the patch so
+rerunning a failed build keeps the same version. Local builds use the version
+in `apps/desktop/package.json`.
 
 | Shortcut | |
 |---|---|
