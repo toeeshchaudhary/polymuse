@@ -11,6 +11,7 @@ import { LANG_COLOR, cx, nodeKindLabel } from "../../lib/ui";
 import { TEMPLATES, exportCurrent, newWorkspace, openTemplate, saveNow } from "../../lib/workspace-actions";
 import { useRuntime } from "../../stores/runtime";
 import { useUi } from "../../stores/ui";
+import { useEditor } from "../../stores/editor";
 import { useWorkspace } from "../../stores/workspace";
 
 interface Item {
@@ -66,6 +67,20 @@ export function CommandPalette() {
       { id: "run", label: "Run workflow", hint: "Ctrl+Enter", run: () => void useRuntime.getState().run() },
       { id: "save", label: "Save workflow", hint: "Ctrl+S", run: () => void saveNow() },
       { id: "app", label: "Open workflow as an app", run: () => useUi.getState().setAppView("tab") },
+      {
+        id: "copy-api",
+        label: "Copy this workflow's API call (for a full-stack app)",
+        run: () => {
+          const ws = useWorkspace.getState();
+          const name = (useEditor.getState().workflowPath?.split("/").pop() ?? ws.name).replace(/\.polymuse\.json$/, "");
+          const inputs = ws.nodes
+            .filter((n) => /::(number|text|array|json|csv)_input$/.test(n.data.functionId))
+            .map((n) => `${JSON.stringify(n.id)}: ${JSON.stringify(n.data.parameters.value ?? null)}`)
+            .join(", ");
+          const snippet = `// In a full-stack app's server (server/workflows.ts):\nconst result = await runWorkflow(${JSON.stringify(name)}, { ${inputs} });\n// From its page: POST /api/workflows/${name}  { "inputs": { ${inputs} } }\n// result.outputs is keyed by output block id.`;
+          void navigator.clipboard.writeText(snippet).then(() => useRuntime.getState().notify(`Copied the API call for ${name}.`, "success"));
+        }
+      },
       ...desktopCmds,
       { id: "connect", label: "Connect MCP service…", run: () => useUi.getState().setConnectDialog(true) },
       {
