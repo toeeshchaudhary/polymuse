@@ -39,6 +39,7 @@ A full-stack app built in Polymuse.
 
 - \`server/\`: the back end (Express). \`server/api.ts\` holds the API routes under \`/api\`; \`server/db.ts\` opens the SQLite database in \`data/\`.
 - \`src/\`: the front end (React + TypeScript). \`src/App.tsx\` is the page; \`src/api.ts\` calls the back end.
+- \`server/workflows.ts\`: runs the project's Polymuse workflows as the back end (\`runWorkflow("name", inputs)\`). The routes \`GET /api/workflows\` and \`POST /api/workflows/<name>\` expose them to the page. They work while Polymuse runs the app (it sets \`POLYMUSE_API\` and \`POLYMUSE_TOKEN\`).
 - \`npm run dev\` starts both on one port with hot reload (Polymuse sets \`PORT\`). \`npm run build\` then \`npm start\` runs the production build.
 `,
     "tsconfig.json":
@@ -105,9 +106,9 @@ if (prod) {
 }
 
 // API errors come back as JSON with a message, not an HTML stack trace.
-app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(err);
-  res.status(500).json({ error: err.message });
+app.use((err: Error & { status?: number; details?: object }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error(err.message);
+  res.status(err.status ?? 500).json({ error: err.message, ...err.details });
 });
 
 server.listen(port, () => console.log(\`App running at http://localhost:\${port}/\`));
@@ -130,10 +131,68 @@ db.exec(\`
   );
 \`);
 `,
+    "server/workflows.ts": `/**
+ * The project's Polymuse workflows as this app's back end. Each saved workflow runs with the
+ * inputs you pass (keyed by input block id) and returns its outputs (keyed by output block id).
+ * Polymuse sets POLYMUSE_API and POLYMUSE_TOKEN when it runs this app.
+ */
+export interface WorkflowResult<T = Record<string, unknown>> {
+  ok: boolean;
+  status: string;
+  durationMs: number;
+  outputs: T;
+  errors: { node: string; message: string }[];
+}
+
+export class WorkflowError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public details: object = {}
+  ) {
+    super(message);
+  }
+}
+
+async function call(method: string, path: string, body?: unknown) {
+  const base = process.env.POLYMUSE_API;
+  if (!base) throw new WorkflowError("Workflows run inside Polymuse. Start this app from Polymuse (Run app) to use them.", 503);
+  const res = await fetch(base + path, {
+    method,
+    headers: { authorization: \`Bearer \${process.env.POLYMUSE_TOKEN ?? ""}\`, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  }).catch(() => {
+    throw new WorkflowError("Polymuse isn't reachable. Is it still open?", 503);
+  });
+  const data = await res.json();
+  if (!res.ok) throw new WorkflowError(data.error ?? (data.errors?.[0]?.message as string) ?? \`Workflow call failed (\${res.status})\`, res.status, data);
+  return data;
+}
+
+/** Run a workflow, e.g. runWorkflow("payment-risk", { amounts: [120, 80, 9000] }). */
+export function runWorkflow<T = Record<string, unknown>>(name: string, inputs: Record<string, unknown> = {}): Promise<WorkflowResult<T>> {
+  return call("POST", \`/workflows/\${encodeURIComponent(name)}/run\`, { inputs });
+}
+
+/** Every workflow in the project with its inputs and outputs. */
+export function listWorkflows() {
+  return call("GET", "/workflows");
+}
+`,
     "server/api.ts": `import { Router } from "express";
 import { db } from "./db.js";
+import { listWorkflows, runWorkflow } from "./workflows.js";
 
 export const api = Router();
+
+// The project's workflows, callable from the page: POST /api/workflows/<name> { inputs }.
+api.get("/workflows", async (_req, res) => {
+  res.json(await listWorkflows());
+});
+
+api.post("/workflows/:name", async (req, res) => {
+  res.json(await runWorkflow(req.params.name, req.body?.inputs ?? {}));
+});
 
 api.get("/health", (_req, res) => {
   res.json({ ok: true });
@@ -190,6 +249,10 @@ export interface Item {
 }
 
 export const listItems = () => call<Item[]>("GET", "/api/items");
+
+/** Run one of the project's Polymuse workflows; outputs are keyed by output block id. */
+export const runWorkflow = <T = Record<string, unknown>>(name: string, inputs: Record<string, unknown> = {}) =>
+  call<{ ok: boolean; outputs: T; durationMs: number }>("POST", \`/api/workflows/\${encodeURIComponent(name)}\`, { inputs });
 export const addItem = (text: string) => call<Item>("POST", "/api/items", { text });
 export const setDone = (id: number, done: boolean) => call<Item>("PATCH", \`/api/items/\${id}\`, { done });
 export const removeItem = (id: number) => call<void>("DELETE", \`/api/items/\${id}\`);

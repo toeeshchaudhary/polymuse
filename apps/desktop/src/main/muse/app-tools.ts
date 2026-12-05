@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { answers, spawnNpm, type AppProcesses } from "../apps";
 import type { PageReport } from "../page-check";
+import type { WorkflowContract } from "../workflow-api";
 import type { ToolSpec } from "./model";
 import { appTemplate } from "./app-template";
 
@@ -21,6 +22,7 @@ export interface AppToolContext {
   project(): { root: string; resolve(rel: string): string } | null;
   apps(): AppProcesses | null;
   checkPage(url: string, opts?: { script?: string }): Promise<PageReport>;
+  workflowContracts(): WorkflowContract[];
   autonomy(): "ask" | "auto";
   approve(message: string): Promise<boolean>;
   snapshot: { record(abs: string): void };
@@ -251,6 +253,24 @@ export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Pro
         content: clip(content, 9000),
         detail: clip(content, 3000)
       };
+    }
+  },
+  {
+    spec: fn(
+      "workflow_endpoints",
+      "List the project's workflows as back-end endpoints for a full-stack app: each one's input ids (what to send) and output ids (what comes back). The app calls them with runWorkflow(name, inputs) in server/workflows.ts, or from the page through POST /api/workflows/<name> { inputs }.",
+      {},
+      []
+    ),
+    async run(_a, ctx) {
+      if (!ctx.project()) throw new Error("No project is open.");
+      const list = ctx.workflowContracts();
+      if (!list.length) return { ok: true, title: "No workflows yet", content: "The project has no workflows. Build them with save_workflow first." };
+      const lines = list.map(
+        (c) =>
+          `${c.name}: ${c.description}\n  POST /api/workflows/${c.name}  { "inputs": { ${c.inputs.map((i) => `"${i.id}": <${i.type}>`).join(", ")} } }\n  → outputs: { ${c.outputs.map((o) => `"${o.id}": <${o.type}, ${o.label}>`).join(", ")} }`
+      );
+      return { ok: true, title: `${list.length} workflow endpoint${list.length === 1 ? "" : "s"}`, content: lines.join("\n\n"), detail: lines.join("\n\n") };
     }
   },
   {
