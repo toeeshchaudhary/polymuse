@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { AppProcState } from "@polymuse/ide-protocol";
 import { desktop } from "../lib/desktop";
 import { useEditor } from "./editor";
-import { useRuntime } from "./runtime";
+import { pushExternalLog, useRuntime } from "./runtime";
 
 /** Full-stack apps (apps/<name>/) and their dev servers, mirrored from the main process. */
 interface AppsState {
@@ -30,6 +30,8 @@ export function wireApps() {
       return { logs: { ...st.logs, [app]: next.length > MAX_LOG ? next.slice(-MAX_LOG) : next } };
     })
   );
+  // Workflows an app runs through the workflow API show up in the run trace.
+  desktop.apps.onWorkflowLog((e) => pushExternalLog(e));
   void desktop.apps.list().then((list) => useApps.setState({ procs: Object.fromEntries(list.map((s) => [s.app, s])) }));
 }
 

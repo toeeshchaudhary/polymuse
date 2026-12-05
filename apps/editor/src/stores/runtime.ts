@@ -123,3 +123,9 @@ bus.on((e) => {
 functions.subscribe(() => useRuntime.setState((s) => ({ fnTick: s.fnTick + 1 })));
 services.subscribe(() => useRuntime.setState((s) => ({ svcTick: s.svcTick + 1 })));
 host.onState((hostState) => useRuntime.setState({ hostState }));
+
+/** Log lines from outside the editor's own runs (workflows called through the workflow API). */
+export function pushExternalLog(e: Omit<LogEntry, "seq">) {
+  pendingLogs.push({ ...e, seq: ++seq });
+  schedule();
+}
