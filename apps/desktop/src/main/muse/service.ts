@@ -21,6 +21,7 @@ export interface MuseHost {
   projectsDir: ToolContext["projectsDir"];
   apps: ToolContext["apps"];
   checkPage: ToolContext["checkPage"];
+  workflowContracts: ToolContext["workflowContracts"];
   emitItem(item: MuseItem): void;
   emitBusy(busy: boolean): void;
   emitOpen(target: MuseOpenTarget): void;
@@ -277,6 +278,7 @@ export class MuseService {
       projectsDir: this.host.projectsDir,
       apps: this.host.apps,
       checkPage: this.host.checkPage,
+      workflowContracts: this.host.workflowContracts,
       open: (target) => this.host.emitOpen(target),
       autonomy,
       snapshot,

@@ -10,6 +10,7 @@ import { McpConnection, encodeToolArguments, normalizeToolResult, toolToFunction
 import type { GatewayManager } from "../gateways";
 import type { AppProcesses } from "../apps";
 import type { PageReport } from "../page-check";
+import type { WorkflowContract } from "../workflow-api";
 import { APP_TOOLS } from "./app-tools";
 import { LANGUAGES, languageInfo } from "../languages";
 import type { Project } from "../project";
@@ -42,6 +43,8 @@ export interface ToolContext {
   apps(): AppProcesses | null;
   /** Load a localhost page in a hidden window and report what renders. */
   checkPage(url: string, opts?: { script?: string }): Promise<PageReport>;
+  /** Each saved workflow's inputs and outputs, as the workflow API sees them. */
+  workflowContracts(): WorkflowContract[];
 }
 
 export interface ToolOutcome {
