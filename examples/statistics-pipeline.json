@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "id": "wf_statistics_pipeline",
+  "name": "statistics-pipeline",
+  "description": "Minimal two-language chain: Python statistics feeding TypeScript formatting, all over MCP.",
+  "services": [
+    {
+      "id": "svc-python",
+      "name": "Python Analytics",
+      "language": "python",
+      "integration": "mcp",
+      "endpoint": "http://localhost:8101/mcp",
+      "enabled": true,
+      "createdAt": "2026-12-05T09:00:00.000Z",
+      "updatedAt": "2026-12-05T09:00:00.000Z"
+    },
+    {
+      "id": "svc-typescript",
+      "name": "TypeScript Transforms",
+      "language": "typescript",
+      "integration": "mcp",
+      "endpoint": "http://localhost:8102/mcp",
+      "enabled": true,
+      "createdAt": "2026-12-05T09:00:00.000Z",
+      "updatedAt": "2026-12-05T09:00:00.000Z"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "values",
+      "functionId": "polymuse.native::array_input",
+      "label": "Values",
+      "position": {
+        "x": 0,
+        "y": 120
+      },
+      "parameters": {
+        "value": [
+          100,
+          200,
+          300,
+          400,
+          1000
+        ]
+      },
+      "config": {}
+    },
+    {
+      "id": "avg",
+      "functionId": "svc-python::calculate_average",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "std",
+      "functionId": "svc-python::calculate_stddev",
+      "position": {
+        "x": 340,
+        "y": 220
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "fmt",
+      "functionId": "svc-typescript::formatCurrency",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "parameters": {
+        "currency": "INR"
+      },
+      "config": {}
+    },
+    {
+      "id": "norm",
+      "functionId": "svc-python::normalize_values",
+      "position": {
+        "x": 680,
+        "y": 220
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "out",
+      "functionId": "polymuse.native::text_output",
+      "label": "Average (formatted)",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "parameters": {},
+      "config": {}
+    },
+    {
+      "id": "table",
+      "functionId": "polymuse.native::json_output",
+      "label": "Normalised",
+      "position": {
+        "x": 1020,
+        "y": 220
+      },
+      "parameters": {},
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "sourceNodeId": "values",
+      "sourceOutput": "result",
+      "targetNodeId": "avg",
+      "targetParameter": "numbers"
+    },
+    {
+      "id": "e2",
+      "sourceNodeId": "values",
+      "sourceOutput": "result",
+      "targetNodeId": "std",
+      "targetParameter": "numbers"
+    },
+    {
+      "id": "e3",
+      "sourceNodeId": "values",
+      "sourceOutput": "result",
+      "targetNodeId": "norm",
+      "targetParameter": "numbers"
+    },
+    {
+      "id": "e4",
+      "sourceNodeId": "avg",
+      "sourceOutput": "result",
+      "targetNodeId": "fmt",
+      "targetParameter": "amount"
+    },
+    {
+      "id": "e5",
+      "sourceNodeId": "fmt",
+      "sourceOutput": "result",
+      "targetNodeId": "out",
+      "targetParameter": "value"
+    },
+    {
+      "id": "e6",
+      "sourceNodeId": "norm",
+      "sourceOutput": "result",
+      "targetNodeId": "table",
+      "targetParameter": "value"
+    }
+  ],
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.7
+  },
+  "createdAt": "2026-12-05T09:00:00.000Z",
+  "updatedAt": "2026-12-05T09:00:00.000Z"
+}
