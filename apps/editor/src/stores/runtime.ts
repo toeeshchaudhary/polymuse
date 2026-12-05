@@ -51,6 +51,11 @@ export const useRuntime = create<RuntimeState>((set, get) => ({
 
   run: async (only) => {
     if (get().running) return;
+    // An empty canvas has nothing to run; "Run succeeded · 0 ms" would only mislead.
+    if (useWorkspace.getState().nodes.length === 0) {
+      get().notify("The canvas is empty. Add a block or open a workflow from the Explorer, then run.", "info");
+      return;
+    }
     abort = new AbortController();
     if (!only) {
       results.clear();
