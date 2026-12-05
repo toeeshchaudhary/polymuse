@@ -5,7 +5,7 @@ import { MuseDemo } from "@/components/MuseDemo";
 import { languages, site } from "@/lib/site";
 
 const museFacts = [
-  ["Your model, your key", "Any OpenAI-compatible provider: OpenRouter, DeepSeek, Groq, or a local model through Ollama. The key is encrypted on your machine."],
+  ["Your model, your key", "OpenRouter, OpenAI, Anthropic, Gemini, Cerebras, Baseten, Refuseless, or a local model through Ollama — plus any custom endpoint. The key is encrypted on your machine."],
   ["Proves it works", "Muse calls every function and runs the whole workflow before it tells you it’s done."],
   ["Nothing hidden", "Every changed file is listed. Review the changes line by line, or undo the whole turn in one click."],
   ["Asks first", "Deleting files and running commands always wait for your OK."]

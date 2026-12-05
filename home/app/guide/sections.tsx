@@ -42,7 +42,7 @@ export const guide: GuideGroup[] = [
       {
         id: "muse",
         title: "Build with Muse",
-        keywords: "agent ai assistant describe model key provider openrouter deepseek groq ollama",
+        keywords: "agent ai assistant describe model key provider openrouter openai anthropic gemini deepseek groq cerebras baseten refuseless ollama",
         body: (
           <>
             <p>
@@ -56,9 +56,9 @@ export const guide: GuideGroup[] = [
                 <kbd>Ctrl+Shift+A</kbd> in a project.
               </li>
               <li>
-                The first time, choose <strong>Set up Muse</strong>. Pick a provider preset (OpenRouter, DeepSeek, Groq
-                or Ollama) or <strong>Custom</strong> for any OpenAI-compatible endpoint, enter the model name and your
-                API key, then select <strong>Save and test</strong>. The model must support tool calling.
+                The first time, choose <strong>Set up Muse</strong>. Pick a provider (OpenRouter, OpenAI, Anthropic, Gemini, Cerebras, Baseten, Refuseless, a local Ollama
+                model, and more), or add your own OpenAI-compatible endpoint, enter the model name and your API key, then
+                select <strong>Save and test</strong>. The model must support tool calling.
               </li>
               <li>
                 Describe the result you want, for example{" "}

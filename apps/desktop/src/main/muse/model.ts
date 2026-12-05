@@ -200,3 +200,44 @@ export async function stream(
     .map((c, i) => ({ id: c.id || `call_${Date.now()}_${i}`, type: "function", function: { name: c.name, arguments: c.args || "{}" } }));
   return { text, toolCalls, finishReason, usage };
 }
+
+/* ---------- Model discovery ---------- */
+
+const NON_CHAT = /(?:^|[-_/:])(embed(?:ding)?|rerank(?:er)?|whisper|tts|moderation|transcrib)/i;
+
+/**
+ * Lists the chat models an endpoint advertises at `GET /models`. Directory listings
+ * and a few providers return a different shape; we accept the common ones and never
+ * throw, so the settings form can show the detail inline.
+ */
+export async function listModels(baseUrl: string, apiKey?: string): Promise<{ models: string[]; detail: string }> {
+  const url = baseUrl.replace(/\/+$/, "") + "/models";
+  if (!baseUrl.trim()) return { models: [], detail: "Enter a base URL first." };
+  try {
+    const res = await fetch(url, { headers: headers({ baseUrl, model: "", apiKey }) });
+    if (!res.ok) {
+      return { models: [], detail: `The endpoint answered ${res.status}. Check the base URL and key.` };
+    }
+    const payload = (await res.json()) as unknown;
+    const rows = Array.isArray(payload)
+      ? payload
+      : Array.isArray((payload as { data?: unknown }).data)
+        ? ((payload as { data: unknown[] }).data)
+        : Array.isArray((payload as { models?: unknown }).models)
+          ? ((payload as { models: unknown[] }).models)
+          : [];
+    const models = [
+      ...new Set(
+        rows
+          .map((row) => (typeof row === "string" ? row : (row as { id?: unknown; name?: unknown })?.id ?? (row as { name?: unknown })?.name))
+          .filter((id): id is string => typeof id === "string" && id.trim().length > 0 && !NON_CHAT.test(id))
+          .map((id) => id.trim())
+      )
+    ].sort((a, b) => a.localeCompare(b));
+    return models.length
+      ? { models, detail: `Found ${models.length} model${models.length === 1 ? "" : "s"}.` }
+      : { models: [], detail: "The endpoint listed no chat models." };
+  } catch (e) {
+    return { models: [], detail: e instanceof Error ? e.message : String(e) };
+  }
+}
