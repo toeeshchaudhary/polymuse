@@ -104,7 +104,8 @@ const api: PolymuseDesktopApi = {
     install: (name) => invoke(IPC.appsInstall, name),
     create: (name, title) => invoke(IPC.appsCreate, name, title),
     onState: (cb) => on(IPC.appsState, cb),
-    onLog: (cb) => on(IPC.appsLog, cb)
+    onLog: (cb) => on(IPC.appsLog, cb),
+    onWorkflowLog: (cb) => on(IPC.workflowApiLog, cb)
   },
   app: {
     version: () => invoke(IPC.appVersion),
