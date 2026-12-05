@@ -2,7 +2,7 @@
  * Muse's full-stack app tools: scaffold apps/<name>/, install packages, run its dev server,
  * read its logs, call its API and load its pages to prove they render.
  */
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { answers, spawnNpm, type AppProcesses } from "@polymuse/runtime";
 import type { PageReport } from "../page-check";
@@ -92,6 +92,54 @@ function npm(args: string[], cwd: string, signal: AbortSignal, timeoutMs = 600_0
 
 const tail = (lines: string[], n: number) => lines.slice(-n).join("\n");
 
+const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
+/** runWorkflow("name", …) on the server or the page, or a direct /api/workflows/<name> call. */
+const WORKFLOW_CALL = [/\brunWorkflow\s*(?:<[^>()]*>)?\(\s*["'`]([\w.-]+)["'`]/g, /\/api\/workflows\/([\w.-]+)/g];
+
+/** The workflow names an app's code calls. server/workflows.ts is the helper itself, so it is skipped. */
+export function workflowsUsedBy(appDir: string): Set<string> {
+  const used = new Set<string>();
+  const visit = (dir: string) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir)) {
+      if (entry === "node_modules" || entry.startsWith(".")) continue;
+      const abs = path.join(dir, entry);
+      if (statSync(abs).isDirectory()) visit(abs);
+      else if (CODE_FILE.test(entry) && path.relative(appDir, abs).split(path.sep).join("/") !== "server/workflows.ts") {
+        // Commented-out calls and examples don't count. Only whole-line // comments are cut, so URLs stay intact.
+        const text = readFileSync(abs, "utf8")
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .replace(/^\s*\/\/.*$/gm, "");
+        for (const re of WORKFLOW_CALL) for (const m of text.matchAll(re)) used.add(m[1]);
+      }
+    }
+  };
+  visit(path.join(appDir, "server"));
+  visit(path.join(appDir, "src"));
+  return used;
+}
+
+/**
+ * Polymuse apps run on workflows: refuse to present or ship one whose logic never touches a
+ * workflow, or that calls a workflow the project doesn't have. Returns the problem, or the
+ * workflows the app runs.
+ */
+function workflowGate(ctx: AppToolContext, app: string): { problem: string } | { used: string[] } {
+  const apps = needApps(ctx);
+  const used = workflowsUsedBy(apps.dir(app));
+  const known = new Set(ctx.workflowContracts().map((c) => c.name));
+  if (!used.size)
+    return {
+      problem: `apps/${app} doesn't run any workflow. In Polymuse the app's logic lives in functions wired into workflows; the app only stores data and calls them. Move the logic out of the routes and components: build it as module functions, save_workflow, prove it with run_workflow, then call it from the routes with runWorkflow("<name>", inputs) (workflow_endpoints lists the ids). ${known.size ? `Existing workflows: ${[...known].join(", ")}.` : "The project has no workflows yet."}`
+    };
+  const missing = [...used].filter((n) => !known.has(n));
+  if (missing.length)
+    return {
+      problem: `apps/${app} calls workflow${missing.length === 1 ? "" : "s"} that don't exist: ${missing.join(", ")}. ${known.size ? `The project has: ${[...known].join(", ")}.` : "The project has no workflows yet."} Build the missing ones with save_workflow (and prove them with run_workflow), or fix the names in the code.`
+    };
+  return { used: [...used].sort() };
+}
+
 export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Promise<Outcome> }[] = [
   {
     spec: fn(
@@ -120,7 +168,11 @@ export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Pro
         title: `Created app ${name} (React + Express + SQLite)`,
         content: `Created apps/${name}/ with:\n${Object.keys(files)
           .map((f) => `- apps/${name}/${f}`)
-          .join("\n")}\nNext: install_packages {"app":"${name}"}, then start_app. Replace the example items API and page with what the user asked for.`
+          .join("\n")}\nNext: install_packages {"app":"${name}"}, then start_app. Replace the example items API and page with what the user asked for.\n${
+          ctx.workflowContracts().length
+            ? `The project's workflows (${ctx.workflowContracts().map((c) => c.name).join(", ")}) are this app's back end: call them from the routes with runWorkflow; workflow_endpoints lists their ids.`
+            : "The project has no workflows yet. The app's logic belongs in workflows, not in server/ or src/: build the module functions and save_workflow for each thing the app does, prove them with run_workflow, then call them from the routes with runWorkflow. open_preview refuses an app that runs no workflows."
+        }`
       };
     }
   },
@@ -279,7 +331,12 @@ export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Pro
     spec: fn(
       "deploy",
       "Put an app or workflow online at a public URL. Deploys the project to the user's own deploy server and waits for the build. Call it after check_page shows the app works. Use target_type 'app' or 'workflow' and the name.",
-      { target_type: str("app or workflow"), target_name: str("App folder name or workflow name"), name: str("Optional subdomain (defaults to the name)") },
+      {
+        target_type: str("app or workflow"),
+        target_name: str("App folder name or workflow name"),
+        name: str("Optional subdomain (defaults to the name)"),
+        plain: { type: "boolean", description: "Only for an app the user explicitly asked to build without workflows" }
+      },
       ["target_type", "target_name"]
     ),
     async run(a, ctx) {
@@ -292,6 +349,10 @@ export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Pro
         };
       }
       const kind = String(a.target_type) === "workflow" ? "workflow" : "app";
+      if (kind === "app" && a.plain !== true) {
+        const gate = workflowGate(ctx, String(a.target_name));
+        if ("problem" in gate) return { ok: false, title: `Not deploying ${a.target_name}`, content: gate.problem };
+      }
       if (ctx.autonomy() === "ask" && !(await ctx.approve(`Deploy ${kind} ${a.target_name} to ${ready.url}?`))) throw new Error("The user declined.");
       const d = await ctx.deploy({ target: { kind, name: String(a.target_name) }, ...(a.name ? { name: String(a.name) } : {}) });
       const ok = d.status === "live";
@@ -303,11 +364,27 @@ export const APP_TOOLS: { spec: ToolSpec; run(a: Args, ctx: AppToolContext): Pro
     }
   },
   {
-    spec: fn("open_preview", "Show a running app to the user in a Preview tab inside Polymuse. Call it when the app works.", { app: str("App name"), path: str("Path to open (default /)") }, ["app"]),
+    spec: fn(
+      "open_preview",
+      "Show a running app to the user in a Preview tab inside Polymuse. Call it when the app works. It refuses an app whose code runs no workflow, or calls a workflow the project doesn't have.",
+      {
+        app: str("App name"),
+        path: str("Path to open (default /)"),
+        plain: { type: "boolean", description: "Only when the user explicitly asked for an app without workflows" }
+      },
+      ["app"]
+    ),
     async run(a, ctx) {
-      const url = await appUrl(ctx, String(a.app), String(a.path ?? "/"));
-      ctx.open({ kind: "preview", path: String(a.app), url });
-      return { ok: true, title: `Opened ${a.app} in Preview`, content: `The user now sees ${url} in a Preview tab.` };
+      const name = String(a.app);
+      const gate = a.plain === true ? { used: [] as string[] } : workflowGate(ctx, name);
+      if ("problem" in gate) return { ok: false, title: `${name} has no workflows behind it`, content: gate.problem };
+      const url = await appUrl(ctx, name, String(a.path ?? "/"));
+      ctx.open({ kind: "preview", path: name, url });
+      return {
+        ok: true,
+        title: `Opened ${name} in Preview`,
+        content: `The user now sees ${url} in a Preview tab.${gate.used.length ? ` Workflows behind it: ${gate.used.join(", ")}. Tell the user they can open these on the canvas; changing a block changes the app.` : ""}`
+      };
     }
   }
 ];

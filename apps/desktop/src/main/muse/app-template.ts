@@ -35,7 +35,7 @@ export function appTemplate(name: string, title: string): Record<string, string>
     ".gitignore": "node_modules/\ndist/\ndata/\n",
     "README.md": `# ${title}
 
-A full-stack app built in Polymuse.
+A full-stack app built in Polymuse. Its logic lives in the project's workflows (open them on the canvas in Polymuse); this folder is the shell around them: pages, routes and the database.
 
 - \`server/\`: the back end (Express). \`server/api.ts\` holds the API routes under \`/api\`; \`server/db.ts\` opens the SQLite database in \`data/\`.
 - \`src/\`: the front end (React + TypeScript). \`src/App.tsx\` is the page; \`src/api.ts\` calls the back end.
@@ -185,6 +185,17 @@ import { db } from "./db.js";
 import { listWorkflows, runWorkflow } from "./workflows.js";
 
 export const api = Router();
+
+// The app's logic lives in the project's Polymuse workflows, not in these handlers. A route
+// loads what it needs, runs a workflow on it, then stores or returns the result, e.g.:
+//
+//   api.get("/summary", async (_req, res) => {
+//     const items = db.prepare("SELECT text, done FROM items").all();
+//     const run = await runWorkflow("items-summary", { items: JSON.stringify(items) });
+//     res.json(run.outputs);
+//   });
+//
+// Plain storing and fetching of rows (below) can stay here.
 
 // The project's workflows, callable from the page: POST /api/workflows/<name> { inputs }.
 api.get("/workflows", async (_req, res) => {
