@@ -41,7 +41,7 @@ export function Welcome() {
               </h2>
               <ul className="-mx-2 space-y-px">
                 <Action icon={<FolderOpen {...I} />} label="Open folder…" hint="Any folder becomes a project" onClick={run(openProjectDialog)} />
-                <Action icon={<FolderPlus {...I} />} label="Open the sample project" hint="Python + TypeScript, with a workflow" onClick={run(createSampleProject)} />
+                <Action icon={<FolderPlus {...I} />} label="Open the sample project" hint="ML training, a REST API, scheduled jobs and a full-stack app" onClick={run(createSampleProject)} />
               </ul>
             </section>
 

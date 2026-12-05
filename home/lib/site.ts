@@ -1,7 +1,7 @@
 /**
  * Site-wide facts in one place. Deploy-time overrides:
  * - NEXT_PUBLIC_SITE_URL      canonical origin, used for metadata, sitemap and robots
- * - NEXT_PUBLIC_DOWNLOAD_URL  hosted installer (e.g. a GitHub release asset); /download redirects to it
+ * - NEXT_PUBLIC_DOWNLOAD_URL  pins the installer URL; otherwise /download redirects to the latest GitHub release's .exe
  */
 export const site = {
   name: "Polymuse",
@@ -11,6 +11,8 @@ export const site = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   /** Every download link points here; the route serves or redirects to the real file. */
   downloadHref: "/download",
+  /** GitHub repository whose releases carry the installers. */
+  repo: "toeeshchaudhary/polymuse",
   version: "0.3.0",
   platform: "Windows x64"
 };

@@ -6,9 +6,28 @@ import { site } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 /**
- * Production: set NEXT_PUBLIC_DOWNLOAD_URL and this redirects to the hosted installer.
- * Local: serves the newest Polymuse-Setup-*.exe from apps/desktop/dist-installer*.
+ * Where /download sends people, in order:
+ * 1. NEXT_PUBLIC_DOWNLOAD_URL, if set.
+ * 2. The Windows installer of the latest GitHub release (CI publishes one per push to main).
+ * 3. Local: the newest Polymuse-Setup-*.exe from apps/desktop/dist-installer*.
  */
+const installer = /^Polymuse-Setup-.*\.exe$/;
+
+async function latestReleaseInstaller(): Promise<string | null> {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${site.repo}/releases/latest`, {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "polymuse-site" },
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!res.ok) return null;
+    const release = (await res.json()) as { assets?: { name: string; browser_download_url: string }[] };
+    return release.assets?.find((a) => installer.test(a.name))?.browser_download_url ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function localInstaller(): string | null {
   const desktop = path.resolve(process.cwd(), "..", "apps", "desktop");
   if (!existsSync(desktop)) return null;
@@ -17,7 +36,7 @@ function localInstaller(): string | null {
     .flatMap((d) => {
       try {
         return readdirSync(path.join(desktop, d))
-          .filter((f) => /^Polymuse-Setup-.*\.exe$/.test(f))
+          .filter((f) => installer.test(f))
           .map((f) => path.join(desktop, d, f));
       } catch {
         return [];
@@ -39,8 +58,13 @@ export async function GET() {
   const hosted = process.env.NEXT_PUBLIC_DOWNLOAD_URL;
   if (hosted) return Response.redirect(hosted, 302);
 
+  const released = await latestReleaseInstaller();
+  if (released) return Response.redirect(released, 302);
+
   const file = localInstaller();
   if (!file) {
+    // GitHub's API was unreachable or rate limited: the releases page still has the installer.
+    if (process.env.NODE_ENV === "production") return Response.redirect(`https://github.com/${site.repo}/releases/latest`, 302);
     return new Response(unavailable, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
   }
   const name = path.basename(file);
