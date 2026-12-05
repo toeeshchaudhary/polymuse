@@ -157,6 +157,42 @@ export const guide: GuideGroup[] = [
                 words and the preview reloads.
               </li>
             </ol>
+            <h3>Use your workflows as the back end</h3>
+            <p>
+              An app can call the workflows in its project instead of keeping its logic in the server code. Its back
+              end is then the blocks on your canvas, in any mix of languages, and you can open and change it there.
+              Ask Muse for it (<q>make a web app that scores payments with my transaction-analysis workflow</q>) or
+              call a workflow yourself:
+            </p>
+            <figure className="snippet">
+              <figcaption>apps/&lt;name&gt;/server/api.ts</figcaption>
+              <pre>
+                <code>
+                  {
+                    'import { runWorkflow } from "./workflows.js";\n\napi.post("/score", async (req, res) => {\n  const run = await runWorkflow("transaction-analysis", { values: req.body.amounts });\n  res.json({ risk: run.outputs.risk_out });\n});'
+                  }
+                </code>
+              </pre>
+            </figure>
+            <ul>
+              <li>
+                Inputs are keyed by input block id and outputs by output block id. To get a ready-made call for the
+                open workflow, choose <strong>Copy this workflow&apos;s API call</strong> in the command palette.
+              </li>
+              <li>
+                The page can also call a workflow directly with <code>POST /api/workflows/&lt;name&gt;</code> and a body
+                of <code>{'{ "inputs": { … } }'}</code>; <code>GET /api/workflows</code> lists every workflow&apos;s
+                inputs and outputs. A wrong input name gets a 400 that lists the right ones, and a failed run gets a
+                422 that names the block that failed.
+              </li>
+              <li>
+                Every call shows up in the <strong>Run trace</strong>, labelled <code>[API name]</code>.
+              </li>
+              <li>
+                These routes work only while Polymuse runs the app, because Polymuse runs the workflows. It hands the
+                app a private address and token, so other programs on your computer can&apos;t trigger runs.
+              </li>
+            </ul>
             <h3>Without Muse</h3>
             <ol>
               <li>
@@ -196,6 +232,14 @@ export const guide: GuideGroup[] = [
                 </tr>
                 <tr>
                   <td>
+                    <code>server/workflows.ts</code>
+                  </td>
+                  <td>
+                    <code>runWorkflow(name, inputs)</code>: calls the project&apos;s workflows (while Polymuse runs the app).
+                  </td>
+                </tr>
+                <tr>
+                  <td>
                     <code>src/App.tsx</code>
                   </td>
                   <td>The page. Split it into components under <code>src/</code> as it grows.</td>
@@ -211,7 +255,7 @@ export const guide: GuideGroup[] = [
             <p>
               It&apos;s an ordinary Node project, so it doesn&apos;t need Polymuse to run. In its folder,{" "}
               <code>npm run dev</code> starts it, and <code>npm run build</code> followed by <code>npm start</code> runs
-              the production build. It needs Node 22 or newer.
+              the production build. It needs Node 22 or newer. Only the workflow routes need Polymuse.
             </p>
           </>
         )
