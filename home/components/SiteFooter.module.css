@@ -1,0 +1,75 @@
+.footer {
+  width: 100%;
+  display: block;
+  background: #141516;
+  border-top: 1px solid #393b3e;
+  padding: 0;
+}
+.inner { width: min(1180px, 91%); margin: auto; }
+.main {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 28px;
+  padding: clamp(38px, 5vw, 76px) 0;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  color: #e7e7e7;
+  font-size: clamp(36px, 4.4vw, 64px);
+  font-weight: 580;
+  line-height: 1.08;
+  letter-spacing: -.04em;
+}
+.wordmark:hover { text-decoration: none; }
+.wordmark svg { width: 1.28em; height: 1em; }
+.tagline { margin-top: 17px; color: #aaaeb3; }
+.links { display: grid; align-content: start; gap: 9px; font-size: 15px; }
+.links strong { color: #e4e6e8; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.links a { width: fit-content; color: #b3b6ba; }
+.strip {
+  border-top: 1px solid #34373a;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 20px 0;
+  font-size: 14px;
+}
+.strip small { font: 13px Consolas, monospace; color: #a2a7ad; }
+.top { margin-left: auto; color: #b3b6ba; }
+@media (max-width: 680px) {
+  .main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .main > div { grid-column: 1 / -1; }
+  .links { gap: 7px; }
+}
+.layer { transform: translateX(calc(var(--offset) * 1px)); }
+.links a { position: relative; text-decoration: none; }
+.links a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: #79bbef;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.strip a span { display: inline-block; }
+.links a:focus-visible::after { transform: scaleX(1); }
+@media (hover: hover) {
+  .links a:hover::after { transform: scaleX(1); }
+  .links a:hover, .strip a:hover { color: #fff; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .layer { transition: transform 240ms cubic-bezier(.2,.8,.3,1); }
+  .links a::after, .strip a span { transition: transform 180ms ease-out; }
+  .wordmark:focus-visible .layer { transform: translateX(calc(var(--open) * 1px)); }
+  .strip a:focus-visible span { transform: translateY(2px); }
+  .strip .top:focus-visible span { transform: translateY(-2px); }
+  @media (hover: hover) {
+    .wordmark:hover .layer { transform: translateX(calc(var(--open) * 1px)); }
+    .strip a:hover span { transform: translateY(2px); }
+    .strip .top:hover span { transform: translateY(-2px); }
+  }
+}
