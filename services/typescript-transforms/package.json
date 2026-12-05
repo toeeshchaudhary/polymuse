@@ -1,0 +1,14 @@
+{
+  "name": "polymuse-transformations",
+  "version": "1.0.0",
+  "description": "Polymuse demo TypeScript business logic, hosted by Graftcode Gateway",
+  "main": "dist/transformations.js",
+  "types": "dist/transformations.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
