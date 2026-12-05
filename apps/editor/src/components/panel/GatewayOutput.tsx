@@ -38,7 +38,7 @@ export function GatewayOutput() {
           id="output-module"
           value={module}
           onChange={(e) => setSelected(e.target.value)}
-          className="h-[22px] rounded-sm border border-border-strong bg-[#313131] px-1.5 text-[12.5px] text-text outline-none focus:border-accent"
+          className="h-[22px] rounded-sm border border-border-strong bg-input px-1.5 text-[12.5px] text-text outline-none focus:border-accent"
         >
           {modules.map((m) => (
             <option key={m.name} value={m.name}>

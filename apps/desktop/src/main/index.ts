@@ -23,6 +23,8 @@ import { AppProcesses } from "./apps";
 import { checkPage } from "./page-check";
 import { WorkflowApi } from "./workflow-api";
 import { appTemplate } from "./muse/app-template";
+import { ExtensionManager } from "./extensions/manager";
+import { fetchDetails, fetchIcon, searchExtensions } from "./extensions/registry";
 
 /**
  * Discord application ID for Rich Presence. Public (not a secret); create one at
@@ -68,6 +70,7 @@ const workflowApi = new WorkflowApi({
 });
 
 let apps: AppProcesses | null = null;
+let extensions: ExtensionManager | null = null;
 function startApps(root: string) {
   apps?.stopAll();
   apps = new AppProcesses(root, () => workflowApi.env());
@@ -187,6 +190,31 @@ function registerIpc() {
   handle(IPC.appOpenExternal, (url: string) => {
     if (!/^https?:\/\//.test(url)) throw new Error("Only web links can be opened");
     return shell.openExternal(url);
+  });
+
+  const needExtensions = () => {
+    if (!extensions) throw new Error("Extensions are not ready yet.");
+    return extensions;
+  };
+  handle(IPC.extSearch, (query: string, opts?: never) => searchExtensions(String(query ?? ""), opts));
+  handle(IPC.extDetails, (namespace: string, name: string, version?: string, targetPlatform?: string) =>
+    fetchDetails(String(namespace), String(name), version ? String(version) : undefined, targetPlatform ? String(targetPlatform) : undefined)
+  );
+  handle(IPC.extIcon, (url?: string) => fetchIcon(typeof url === "string" ? url : undefined));
+  handle(IPC.extList, () => needExtensions().list());
+  handle(IPC.extInstall, (req: never) => needExtensions().install(req));
+  handle(IPC.extInstallVsix, () => needExtensions().installVsix());
+  handle(IPC.extUpdate, (id: string) => needExtensions().update(String(id)));
+  handle(IPC.extRollback, (id: string) => needExtensions().rollback(String(id)));
+  handle(IPC.extSetEnabled, (id: string, enabled: boolean) => needExtensions().setEnabled(String(id), !!enabled));
+  handle(IPC.extUninstall, async (id: string) => {
+    await needExtensions().uninstall(String(id));
+  });
+  handle(IPC.extThemes, () => needExtensions().themes());
+  handle(IPC.extSnippets, () => needExtensions().snippets());
+  handle(IPC.extActiveTheme, () => needExtensions().activeTheme());
+  handle(IPC.extSetActiveTheme, async (id: string | null) => {
+    await needExtensions().setActiveTheme(id ? String(id) : null);
   });
 
   handle(IPC.projectCurrent, () => project?.info() ?? null);
@@ -314,6 +342,24 @@ app.whenReady().then(async () => {
     appDir: app.getPath("userData"),
     log: (m) => console.log(`[host] ${m}`)
   });
+  extensions = new ExtensionManager({
+    root: path.join(app.getPath("userData"), "extensions"),
+    pickVsix: async () => {
+      const r = await dialog.showOpenDialog(win!, {
+        title: "Install an extension package",
+        filters: [{ name: "VSIX package", extensions: ["vsix"] }],
+        properties: ["openFile"]
+      });
+      return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    onProgress: (e) => send(IPC.extProgress, e),
+    onChanged: (list) => send(IPC.extChanged, list)
+  });
+  try {
+    await extensions.init();
+  } catch (e) {
+    console.warn("extensions init failed", e);
+  }
   registerIpc();
   await workflowApi.start();
   discord.refresh();

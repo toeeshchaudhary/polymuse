@@ -13,7 +13,7 @@ interface Props {
 }
 
 const base =
-  "w-full rounded-sm border border-border-strong bg-[#313131] px-2 py-1 font-mono text-[12.5px] text-bright placeholder:text-faint focus:border-accent focus:outline-none";
+  "w-full rounded-sm border border-border-strong bg-input px-2 py-1 font-mono text-[12.5px] text-bright placeholder:text-faint focus:border-accent focus:outline-none";
 
 /** Literal editor driven by the parameter's TypeDescriptor. */
 export function ValueEditor({ type, value, onChange, onFocus, compact, placeholder, multiline }: Props) {

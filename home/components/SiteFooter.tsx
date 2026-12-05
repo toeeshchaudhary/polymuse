@@ -34,7 +34,9 @@ export function SiteFooter() {
           </nav>
           <nav aria-label="Footer resources" className={styles.links}>
             <strong>Resources</strong>
-            <Link href="/guide">Documentation</Link>
+            <Link href="/guide">User guide</Link>
+            <Link href="/docs">Documentation</Link>
+            <Link href="/docs/creating-nodes">Creating nodes</Link>
             <Link href="/guide#languages">Runtime requirements</Link>
           </nav>
         </div>

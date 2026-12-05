@@ -29,13 +29,13 @@ open in an editor tab for the live-discovery step.
 
 ## Live discovery (PRD §15.2)
 
-Add to `class Analytics` in `analytics.py`:
+Add to `class Analytics` in `analytics.py` (collections arrive as JSON text):
 
 ```python
     @staticmethod
-    def calculate_median(numbers: list[float]) -> float:
+    def calculate_median(numbers: str) -> float:
         """Median of the values."""
-        xs = sorted(float(n) for n in numbers)
+        xs = sorted(_numbers(numbers))
         mid = len(xs) // 2
         return xs[mid] if len(xs) % 2 else (xs[mid - 1] + xs[mid]) / 2
 ```

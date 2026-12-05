@@ -37,7 +37,7 @@ export function ParameterEditor({ node, param }: { node: PMNode; param: Function
       {param.description && <div className="mb-1 text-[12px] leading-snug text-muted">{param.description}</div>}
       {edge ? (
         <button
-          className="flex h-[26px] w-full items-center gap-1.5 rounded-sm border border-border-strong bg-[#2b2b2b] px-2 text-left text-[12.5px] text-text hover:border-accent"
+          className="flex h-[26px] w-full items-center gap-1.5 rounded-sm border border-border-strong bg-slate px-2 text-left text-[12.5px] text-text hover:border-accent"
           onClick={() => src && selectOnly(src.id)}
           title="Select the upstream node"
         >

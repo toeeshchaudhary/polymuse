@@ -122,7 +122,7 @@ export function WorkflowAppView() {
             )}
             <div className="mt-5 flex items-center gap-3">
               {running ? (
-                <button className="flex h-[30px] items-center gap-1.5 rounded-sm bg-[#313131] px-3 text-[13px] text-bright hover:bg-[#3c3c3c]" onClick={() => useRuntime.getState().cancel()}>
+                <button className="flex h-[30px] items-center gap-1.5 rounded-sm bg-input px-3 text-[13px] text-bright hover:bg-border-strong" onClick={() => useRuntime.getState().cancel()}>
                   <Square size={12} strokeWidth={2} /> Stop
                 </button>
               ) : (

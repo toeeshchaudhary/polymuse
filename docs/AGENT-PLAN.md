@@ -56,7 +56,7 @@ before building it.
 ## 3. Architecture
 
 ```
-renderer (Muse panel) ──IPC── main: AgentService ──HTTPS── Claude API
+renderer (Muse panel) ──IPC── main: MuseService ──HTTPS── OpenAI-compatible /chat/completions
                                    │
                                    ├── tools → existing main services:
                                    │     Project / fs (sandboxed by Project.resolve)
@@ -64,18 +64,21 @@ renderer (Muse panel) ──IPC── main: AgentService ──HTTPS── Claud
                                    │     GatewayManager (start, logs, state)
                                    │     McpClient (packages/integrations: wire convention)
                                    │     workflow store (writes workflows/*.json)
+                                   │     app runner + workflow API (full-stack apps)
                                    └── keystore (safeStorage)
 ```
 
 - **The loop runs in the Electron main process**, never in the renderer. The API key never crosses IPC.
-- The new IPC namespace is `window.polymuse.agent`:
-  - `send(text)`, `stop()`, `history()`, `undoTurn(id)`
-  - `onEvent(cb)`, which streams text deltas, tool start/end and approval requests
+- The new IPC namespace is `window.polymuse.muse`:
+  - `send(text)`, `stop()`, `history()`, `undoTurn(id)`, `reset()`
+  - `sessions()`, `openSession(id)`, `deleteSession(id)`
+  - `onItem(cb)`, which streams text deltas, tool start/end, approval requests and usage
   - `approve(id, yes)`
-  - `setKey()`, `keyStatus()`
+  - `settings()`, `saveSettings(patch)`, `test()`, `diff(turn)`
 - New files:
-  - `apps/desktop/src/main/agent/`: `service.ts`, `tools.ts`, `prompt.ts`, `keystore.ts`, `snapshot.ts`
-  - `apps/editor/src/components/agent/`: the panel, the tool rows, and the changes card
+  - `apps/desktop/src/main/muse/`: `model.ts`, `tools.ts`, `app-tools.ts`, `service.ts`, `prompt.ts`, `store.ts`, `app-template.ts`
+  - `apps/editor/src/components/muse/`: the panel, settings, tool rows, changes/diff review
+  - Key storage: Electron `safeStorage` (`muse/store.ts`); no key crosses IPC or enters a project file.
 - Types go into `packages/ide-protocol`.
 
 ### Tools (all executed locally by main)
@@ -90,14 +93,19 @@ renderer (Muse panel) ──IPC── main: AgentService ──HTTPS── Claud
 | `create_module(name, language)` | `modules.create` | Returns the scaffold file list and the template's conventions. |
 | `delete_path(path)` | `fs.remove` (trash) | **Needs approval.** |
 | `gateway_status(module)` | state + last 40 log lines | |
-| `restart_gateway(module)` | `gateways.restart`, then waits for running or failed (300 s cap) | Returns the tool count and the error text. |
+| `check_module(module)` | read the Gateway log, wait for MCP, count functions | Used after a write. |
+| `restart_module(module)` | `gateways.restart`, then waits for running or failed (300 s cap) | Returns the tool count and the error text. |
 | `list_functions(module?)` | `McpClient.listTools` | Names plus input schemas. |
 | `call_function(module, name, args)` | `McpClient.callTool` via `encodeToolArguments` / `normalizeToolResult` | **This is the verification step.** |
 | `save_workflow(name, graph)` | Validates against the workflow schema, then writes the file | The canvas reloads it live. |
 | `run_workflow(name, inputs)` | The execution host's run | Returns per-node results and errors. |
 | `run_command(cmd)` | node-pty, captured | **Needs approval.** Only cwd inside the project. 120 s timeout. |
+| `create_app`, `install_packages`, `start_app`, `stop_app`, `app_logs` | `apps.ts` | Full-stack app scaffold, dependency install and dev server. |
+| `check_page` | hidden browser via `page-check.ts` | Loads a page, optionally runs a script, returns text/controls/console errors. |
+| `open_preview` | IPC to the renderer | Opens a running app in the Preview tab. |
 
-No web or browser tools in v1. The system prompt carries the Graftcode knowledge it needs (§5).
+The app tools let Muse build, test and preview full-stack apps without a separate agent. The system
+prompt carries the Graftcode knowledge it needs (§5).
 
 ## 4. Model and API
 
@@ -116,7 +124,7 @@ through the `openai` npm SDK with a configurable `baseURL`. The provider is a se
 
 - **The loop is ours:** a small hand-written tool loop in the main process, about 150 lines. It calls `chat.completions.create({ stream: true, tools })`, accumulates `tool_calls` deltas, validates each call's arguments with Zod, runs the tool, appends a `role: "tool"` message, and repeats. No framework.
 - **Capability check on connect:** a one-shot test request with a dummy tool. If the model never emits a `tool_call`, Settings says "this model can't use tools" instead of letting the agent fail mysteriously.
-- **Provider adapter boundary:** `AgentService` talks to a `ModelClient` interface (`stream(messages, tools) → events`). OpenAI-compat is the first implementation. An Anthropic SDK implementation slots in later without touching the tools or the UI, and so does the rest of this section.
+- **Provider adapter boundary:** `MuseService` talks to a `ModelClient` interface (`stream(messages, tools) → events`). OpenAI-compat is the first implementation. An Anthropic SDK implementation slots in later without touching the tools or the UI, and so does the rest of this section.
 - **Weaker models need more scaffolding.** The system prompt spells out the loop contract step by step. Tool results are short and structured. `call_function` errors include the Gateway log tail, so even a mid-size model can fix its own mistakes.
 
 ### When an Anthropic key is added later
@@ -215,7 +223,7 @@ while my laptop is closed" mode is ever wanted.
 
 | # | Ships | Done when |
 |---|---|---|
-| **M1: Core loop** | AgentService, keystore, the tools in §3 except workflows and run_command, a bare chat panel | From the panel: "add a Python function that doubles a list" produces a module, a running Gateway, and `call_function` returning the doubled list. |
+| **M1: Core loop** | MuseService, keystore, the tools in §3 except workflows and run_command, a bare chat panel | From the panel: "add a Python function that doubles a list" produces a module, a running Gateway, and `call_function` returning the doubled list. |
 | **M2: Trust** | Diff cards, Undo turn, approval levels, budgets, Stop | Undo restores byte-for-byte; destructive tools block until approved. |
 | **M3: Non-coder path** | The Welcome prompt box, the new-project wizard, the blank Muse window | A fresh install plus a key gets to a working two-language project without opening the editor. |
 | **M4: Workflows** | `save_workflow`, `run_workflow`, live canvas reload | "wire them together and run it" ends with a green run on the canvas. |

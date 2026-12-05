@@ -3,7 +3,7 @@ import { persist } from "zustand/middleware";
 
 /** "terminal" is the run trace (kept for e2e compatibility); "shell" is the real terminal. */
 export type BottomTab = "terminal" | "problems" | "output" | "shell";
-export type SideView = "explorer" | "services" | "functions" | "workflows" | "muse";
+export type SideView = "explorer" | "services" | "functions" | "workflows" | "extensions" | "muse";
 
 interface UiState {
   palette: boolean;

@@ -25,7 +25,7 @@ const STATUS: Record<NodeExecutionStatus, { glyph: GlyphState; label: string }> 
 };
 
 const field =
-  "mt-1 h-[26px] w-full rounded-sm border border-border-strong bg-[#313131] px-2 font-mono text-[12.5px] text-bright placeholder:text-faint focus:border-accent focus:outline-none disabled:opacity-50";
+  "mt-1 h-[26px] w-full rounded-sm border border-border-strong bg-input px-2 font-mono text-[12.5px] text-bright placeholder:text-faint focus:border-accent focus:outline-none disabled:opacity-50";
 
 /** View title row, matching the side bar's SideHeader. */
 function Header({ title }: { title: string }) {
@@ -57,7 +57,7 @@ function Row({ k, v, mono = true }: { k: string; v: ReactNode; mono?: boolean })
   );
 }
 
-const secondaryBtn = "flex h-[26px] items-center justify-center gap-1.5 rounded-sm bg-[#313131] px-3 text-[13px] text-text hover:bg-[#3c3c3c] disabled:opacity-50";
+const secondaryBtn = "flex h-[26px] items-center justify-center gap-1.5 rounded-sm bg-input px-3 text-[13px] text-text hover:bg-border-strong disabled:opacity-50";
 const primaryBtn = "flex h-[26px] items-center justify-center gap-1.5 rounded-sm bg-accent px-3 text-[13px] text-white hover:bg-accent-hover disabled:opacity-50";
 
 export function Inspector() {
@@ -100,7 +100,7 @@ function EmptyInspector() {
     if (d && d.language !== "native") byLang.set(d.language, (byLang.get(d.language) ?? 0) + 1);
   }
   const ok = Object.values(results).filter((r) => r.status === "success").length;
-  const kbd = (k: string) => <kbd className="rounded-sm border border-border-strong bg-[#2b2b2b] px-1 font-mono text-[11.5px] text-text">{k}</kbd>;
+  const kbd = (k: string) => <kbd className="rounded-sm border border-border-strong bg-slate px-1 font-mono text-[11.5px] text-text">{k}</kbd>;
   return (
     <div className="text-[13px] leading-relaxed text-muted">
       <Header title="Inspector" />

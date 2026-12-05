@@ -18,6 +18,7 @@ import { NewAppDialog } from "./components/app/NewAppDialog";
 import { NodeLibrary } from "./components/sidebar/NodeLibrary";
 import { WorkflowsView } from "./components/sidebar/WorkflowsView";
 import { MusePanel } from "./components/muse/MusePanel";
+import { ExtensionsView } from "./components/extensions/ExtensionsView";
 import { MuseReview } from "./components/muse/MuseReview";
 import { isDesktop } from "./lib/desktop";
 import { bootstrap } from "./lib/workspace-actions";
@@ -41,7 +42,7 @@ function Toast() {
     <div
       role={toast.level === "error" ? "alert" : "status"}
       className={cx(
-        "fixed bottom-9 right-3 z-50 max-w-[440px] rounded border bg-[#202020] px-3.5 py-2.5 text-[13px] leading-[1.45] shadow-[0_8px_24px_rgba(0,0,0,0.5)]",
+        "fixed bottom-9 right-3 z-50 max-w-[440px] rounded border bg-elevated px-3.5 py-2.5 text-[13px] leading-[1.45] shadow-[0_8px_24px_rgba(0,0,0,0.5)]",
         toast.level === "error" ? "border-error/60 text-text" : toast.level === "success" ? "border-success/50 text-text" : "border-border-strong text-text"
       )}
     >
@@ -61,6 +62,8 @@ function SideBar({ view }: { view: SideView }) {
       return <NodeLibrary />;
     case "muse":
       return <MusePanel />;
+    case "extensions":
+      return <ExtensionsView />;
     default:
       return <GatewaysView />;
   }
@@ -77,7 +80,7 @@ function useShellShortcuts() {
       const ui = useUi.getState();
       const k = e.key.toLowerCase();
       if (e.shiftKey) {
-        const map: Record<string, SideView> = { e: "explorer", g: "services", f: "functions", w: "workflows", a: "muse" };
+        const map: Record<string, SideView> = { e: "explorer", g: "services", f: "functions", w: "workflows", x: "extensions", a: "muse" };
         const v = map[k];
         if (v && (isDesktop || v === "services" || v === "functions") && !(v === "muse" && noProjectNow())) {
           e.preventDefault();

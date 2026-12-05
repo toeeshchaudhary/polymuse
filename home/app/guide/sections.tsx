@@ -269,13 +269,45 @@ export const guide: GuideGroup[] = [
       {
         id: "by-hand",
         title: "Build without Muse",
-        keywords: "manual code yourself by hand without ai new module workflow canvas library",
+        keywords: "manual code yourself by hand without ai new module workflow canvas library node method mcp existing server json graft",
         body: (
           <>
             <p>
-              Muse is optional. Everything it does, you can do yourself with the same tools, and you can switch between
-              the two at any point.
+              Muse is optional. A node is a function discovered from an MCP endpoint, so there is no node
+              registration to write. You can switch between manual work and Muse at any point.
             </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Way to create a node</th>
+                  <th>What you do</th>
+                  <th>What Polymuse does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Your own function</strong> (recommended)</td>
+                  <td>Create a module, add a public static method, save</td>
+                  <td>Builds the module, restarts its Gateway, discovers the method</td>
+                </tr>
+                <tr>
+                  <td><strong>Existing MCP server</strong></td>
+                  <td>Enter its endpoint in Connect MCP service</td>
+                  <td>Runs <code>tools/list</code> and turns every tool into a node</td>
+                </tr>
+                <tr>
+                  <td><strong>Workflow file</strong></td>
+                  <td>Write or generate <code>workflows/*.polymuse.json</code></td>
+                  <td>Resolves the referenced functions when it opens or runs</td>
+                </tr>
+                <tr>
+                  <td><strong>Generated Graft</strong> (optional)</td>
+                  <td>Install the typed caller package in the execution host</td>
+                  <td>Offers the same methods over Hypertube</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>The normal manual loop is five steps:</p>
             <ol>
               <li>
                 <strong>Create a module.</strong> Choose <strong>New module</strong> in Services (or{" "}
@@ -301,11 +333,56 @@ export const guide: GuideGroup[] = [
                 received and returned.
               </li>
             </ol>
+            <h3>The method contract</h3>
+            <ul>
+              <li>The method must be <strong>public and static</strong> (Ruby: <code>def self.method</code>).</li>
+              <li>Every parameter needs a type; Java modules are compiled with <code>-parameters</code>.</li>
+              <li>Collections cross the Gateway as <strong>JSON text</strong>: accept a string and parse it, return a
+                JSON string. On the canvas they are ordinary arrays.</li>
+              <li>Node id is <code>service::method</code>; its display name comes from the method name. Renaming a
+                method usually re-binds an existing node by name, otherwise drag a fresh node.</li>
+              <li>The method is called with positional/named values and must return JSON-serialisable data. Avoid
+                <code>Intl</code> in Node modules; the embedded Node has none.</li>
+            </ul>
             <p>
               Return a list of labelled objects, such as <code>[{`{"month": "Jan", "sales": 120}`}]</code>, and the
               Output block draws a chart or a table you can switch between. A Python function that returns a Plotly
               figure&apos;s <code>fig.to_json()</code> draws an interactive plot. The next sections walk through each step
               on the sample project.
+            </p>
+          </>
+        )
+      },
+      {
+        id: "existing-mcp",
+        title: "Use an existing MCP server",
+        keywords: "mcp server connect endpoint tool list auth header direct host cors reuse existing service",
+        body: (
+          <>
+            <p>
+              Any MCP server can supply nodes, even if Polymuse did not create it and Graftcode is not involved.
+              Choose <strong>Connect MCP service</strong> in Services, enter a name and the endpoint, then select{" "}
+              <strong>Connect &amp; discover</strong>. Polymuse calls <code>tools/list</code> and creates one node per
+              tool.
+            </p>
+            <dl className="doc-terms">
+              <dt>Via execution host</dt>
+              <dd>
+                The default. The local host opens the session and bridges it over WebSocket, so the server does not
+                need browser CORS.
+              </dd>
+              <dt>Direct from the editor</dt>
+              <dd>Connect from the app itself. The server must allow the app origin (CORS).</dd>
+              <dt>Auth header</dt>
+              <dd>
+                Optional. The value is stored in the local credential store and is not written to a workflow export.
+              </dd>
+            </dl>
+            <p>
+              Parameter schemas become typed ports. A schema Polymuse cannot classify becomes <code>unknown</code>{" "}
+              instead of a guess, and an output wrapped in a single <code>{`{ value: … }`}</code> or{" "}
+              <code>{`{ result: … }`}</code> is unwrapped. Tools excluded by an allowlist or that fail normalisation are
+              skipped; the service still connects but is marked Degraded.
             </p>
           </>
         )
@@ -397,6 +474,38 @@ export const guide: GuideGroup[] = [
   {
     name: "Reference",
     sections: [
+      {
+        id: "workflow-json",
+        title: "Write a workflow file",
+        keywords: "json workflow file by hand generate cli headless function id functionId service edge app",
+        body: (
+          <>
+            <p>
+              A workflow is a validated JSON document, so you can create one without the canvas. Node{" "}
+              <code>functionId</code> values are <code>serviceId::method</code>; built-in blocks use{" "}
+              <code>polymuse.native::</code> names. The document lists its services, nodes, edges and layout.
+            </p>
+            <pre>
+              <code>
+                {
+                  '{\n  "schemaVersion": 1,\n  "id": "wf_risk",\n  "name": "risk-check",\n  "services": [\n    { "id": "svc-risk", "name": "Risk", "language": "python",\n      "integration": "mcp", "endpoint": "http://localhost:8101/mcp",\n      "enabled": true, "createdAt": "2026-12-05T09:00:00.000Z",\n      "updatedAt": "2026-12-05T09:00:00.000Z" }\n  ],\n  "nodes": [\n    { "id": "amount", "functionId": "polymuse.native::number_input",\n      "position": { "x": 0, "y": 0 }, "parameters": { "value": 250 }, "config": {} },\n    { "id": "score", "functionId": "svc-risk::score",\n      "position": { "x": 320, "y": 0 }, "parameters": { "limit": 100 }, "config": {} },\n    { "id": "out", "functionId": "polymuse.native::visual_output",\n      "position": { "x": 680, "y": 0 }, "parameters": {}, "config": {} }\n  ],\n  "edges": [\n    { "id": "e1", "sourceNodeId": "amount", "sourceOutput": "result",\n      "targetNodeId": "score", "targetParameter": "value" },\n    { "id": "e2", "sourceNodeId": "score", "sourceOutput": "result",\n      "targetNodeId": "out", "targetParameter": "value" }\n  ],\n  "viewport": { "x": 0, "y": 0, "zoom": 1 },\n  "createdAt": "2026-12-05T09:00:00.000Z",\n  "updatedAt": "2026-12-05T09:00:00.000Z"\n}'
+                }
+              </code>
+            </pre>
+            <ul>
+              <li>Inputs resolve as <strong>connected wire → literal → function default</strong>.</li>
+              <li>Every node has one output port, <code>result</code>. An edge names its target parameter.</li>
+              <li>A desktop module has service id <code>mod:&lt;module&gt;</code>; its live endpoint is filled in by the app.</li>
+              <li>The optional <code>app</code> block chooses which nodes appear in App view and whether it auto-runs.</li>
+            </ul>
+            <p>
+              Run a file without a browser: <code>pnpm run-workflow workflows/risk-check.polymuse.json</code>. Add{" "}
+              <code>--mcp svc-risk=http://localhost:8101/mcp</code> to override an endpoint. The command exits non-zero
+              when the run is not a success.
+            </p>
+          </>
+        )
+      },
       {
         id: "files",
         title: "Project files",

@@ -4,6 +4,11 @@
 exposure mechanism, client generator and invocation layer. Graftcode provides all of that, so Polymuse is only
 the authoring, composition, orchestration and debugging layer.
 
+For the code-level manual workflow — how a plain method becomes a node in every supported language,
+how to connect an existing MCP server, and the JSON-text convention — see
+[`CREATING-NODES.md`](CREATING-NODES.md). Graftcode is the hosting/discovery layer; you do not write
+Graftcode-specific code to create a node.
+
 ## Roles
 
 | Graftcode piece | Used for | Where in Polymuse |

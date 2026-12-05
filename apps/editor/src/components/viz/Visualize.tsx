@@ -189,7 +189,7 @@ function ChartTip({ active, payload, label, labelKey }: { active?: boolean; payl
   if (!active || !payload?.length) return null;
   const head = labelKey ? (payload[0].payload?.[labelKey] ?? label) : null;
   return (
-    <div className="rounded border border-border-strong bg-[#202020] px-2 py-1 text-[12px] leading-[1.45] shadow-[0_6px_16px_rgba(0,0,0,0.45)]">
+    <div className="rounded border border-border-strong bg-elevated px-2 py-1 text-[12px] leading-[1.45] shadow-[0_6px_16px_rgba(0,0,0,0.45)]">
       {head != null && <div className="text-muted">{String(head)}</div>}
       {payload.map((p, i) => (
         <div key={i} className="flex items-center gap-1.5">
@@ -323,7 +323,7 @@ function TableView({ shape, plot, compact }: { shape: Shape; plot: Plot | null; 
   return (
     <div className={cx("overflow-auto rounded border border-border", compact ? "max-h-56" : "max-h-80")}>
       <table className="w-full border-collapse font-mono text-[12px]">
-        <thead className="sticky top-0 bg-[#2b2b2b] text-muted">
+        <thead className="sticky top-0 bg-slate text-muted">
           <tr>
             {cols.map((c) => (
               <th key={c} className="whitespace-nowrap px-2 py-1 text-left font-medium">

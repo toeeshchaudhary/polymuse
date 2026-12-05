@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Monaco from "monaco-editor";
 import { ensureModel, loadMonaco, saveFile } from "../../lib/monaco-models";
+import { currentMonacoTheme } from "../../lib/contributions";
 import { useProject } from "../../stores/project";
 
 /**
@@ -22,7 +23,7 @@ export function CodeEditor({ path }: { path: string }) {
     void loadMonaco().then((monaco) => {
       if (disposed || !host.current) return;
       editor.current = monaco.editor.create(host.current, {
-        theme: "polymuse-dark",
+        theme: currentMonacoTheme(),
         automaticLayout: true,
         fontFamily: '"JetBrains Mono Variable", "Cascadia Code", Consolas, monospace',
         fontSize: 13.5,

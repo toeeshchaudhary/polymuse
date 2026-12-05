@@ -19,7 +19,8 @@ export const routes = [
   { href: "/#muse", label: "Muse" },
   { href: "/workspace", label: "Workspace" },
   { href: "/example", label: "Example" },
-  { href: "/guide", label: "Documentation" }
+  { href: "/guide", label: "Guide" },
+  { href: "/docs", label: "Docs" }
 ] as const;
 
 export const languages = [

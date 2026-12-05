@@ -36,7 +36,7 @@ export function WorkflowsView() {
       </ul>
       <div className="px-3 pb-3">
         <button
-          className="flex h-[26px] w-full items-center justify-center gap-1.5 rounded-sm bg-[#313131] text-[13px] text-text hover:bg-[#3c3c3c]"
+          className="flex h-[26px] w-full items-center justify-center gap-1.5 rounded-sm bg-input text-[13px] text-text hover:bg-border-strong"
           onClick={() => void newWorkflowFile()}
         >
           <Plus size={14} strokeWidth={1.75} /> New workflow

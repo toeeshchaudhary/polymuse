@@ -1,4 +1,4 @@
-import { Server, Files, FunctionSquare, Workflow, WandSparkles } from "lucide-react";
+import { Server, Files, FunctionSquare, Workflow, WandSparkles, Package } from "lucide-react";
 import type { ComponentType } from "react";
 import { isDesktop } from "../../lib/desktop";
 import { cx } from "../../lib/ui";
@@ -19,6 +19,7 @@ const ITEMS: Item[] = [
   { id: "services", label: "Services", shortcut: "Ctrl+Shift+G", Icon: Server },
   { id: "functions", label: "Functions", shortcut: "Ctrl+Shift+F", Icon: FunctionSquare },
   { id: "workflows", label: "Workflows", shortcut: "Ctrl+Shift+W", Icon: Workflow, desktopOnly: true },
+  { id: "extensions", label: "Extensions", shortcut: "Ctrl+Shift+X", Icon: Package, desktopOnly: true },
   { id: "muse", label: "Muse (coding agent)", shortcut: "Ctrl+Shift+A", Icon: WandSparkles, desktopOnly: true }
 ];
 

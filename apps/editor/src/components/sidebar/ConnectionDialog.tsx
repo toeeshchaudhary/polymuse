@@ -6,7 +6,7 @@ import { useUi } from "../../stores/ui";
 import { useWorkspace } from "../../stores/workspace";
 
 const field =
-  "mt-1 h-[28px] w-full rounded-sm border border-border-strong bg-[#313131] px-2 text-[13px] text-bright placeholder:text-faint outline-none focus:border-accent";
+  "mt-1 h-[28px] w-full rounded-sm border border-border-strong bg-input px-2 text-[13px] text-bright placeholder:text-faint outline-none focus:border-accent";
 const label = "block text-[12.5px] text-text";
 
 export function ConnectionDialog() {
@@ -59,7 +59,7 @@ export function ConnectionDialog() {
   return (
     <dialog
       ref={dialog}
-      className="m-auto mt-[12vh] w-[480px] max-w-[92vw] rounded-md border border-border-strong bg-[#202020] p-0 text-text shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop:bg-black/50"
+      className="m-auto mt-[12vh] w-[480px] max-w-[92vw] rounded-md border border-border-strong bg-elevated p-0 text-text shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop:bg-black/50"
       onClose={close}
       aria-labelledby="connect-title"
     >

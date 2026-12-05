@@ -89,6 +89,25 @@ pnpm run-workflow examples/transaction-analysis.json
 - **IDE basics.** Monaco code editor with tabs, file explorer, integrated terminal (node-pty), Gateway output,
   run trace, problems, command palette (Ctrl+K), resizable panes, keyboard-first.
 
+### Coding without Muse
+
+Muse is optional. The manual path is four concrete routes, all documented in
+[`docs/CREATING-NODES.md`](docs/CREATING-NODES.md):
+
+- **Write a function in a project module.** *New module* → add a public static method → save. The
+  module is built, its Gateway restarts, MCP discovery runs and the method appears as a node. No
+  endpoint, schema, client or node-registration code. Works for Python, TypeScript, JavaScript,
+  Java, C#, PHP and Ruby.
+- **Connect any MCP server.** *Connect MCP service* → endpoint → every `tools/list` tool becomes a
+  node. The server does not have to be a Polymuse module, and Graftcode is not required.
+- **Edit or generate workflow JSON.** `workflows/*.polymuse.json` stores function ids, literals,
+  edges and layout; `pnpm run-workflow` executes it headlessly.
+- **Use a generated Graft (optional).** The same functions over a typed Hypertube transport, when
+  its package is installed in the execution host.
+
+`CREATING-NODES.md` also has the node contract per language, the JSON-text wire convention,
+identity rules and a troubleshooting table.
+
 ### Muse, the built-in agent
 
 Describe what you want ("a web app that scores payments with my transaction-analysis workflow") and Muse
@@ -176,6 +195,11 @@ pnpm typecheck
 
 ## Docs
 
-[`docs/GRAFTCODE.md`](docs/GRAFTCODE.md) · [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/DEMO.md`](docs/DEMO.md) · [`docs/PRD.md`](docs/PRD.md)
+[`docs/README.md`](docs/README.md) is the documentation index.
+
+[`docs/CREATING-NODES.md`](docs/CREATING-NODES.md) · [`docs/GRAFTCODE.md`](docs/GRAFTCODE.md) ·
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/DEMO.md`](docs/DEMO.md) ·
+[`docs/PRD.md`](docs/PRD.md) · [`docs/AGENT-PLAN.md`](docs/AGENT-PLAN.md) ·
+[`docs/EXTENSIONS.md`](docs/EXTENSIONS.md)
 
 MIT licensed.

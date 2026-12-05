@@ -102,7 +102,7 @@ export function ServiceExplorer({ includeModules = false }: { includeModules?: b
       </ul>
       <div className="px-3 pb-3 pt-1">
         <button
-          className="flex h-[26px] w-full items-center justify-center gap-1.5 rounded-sm bg-[#313131] text-[13px] text-text hover:bg-[#3c3c3c]"
+          className="flex h-[26px] w-full items-center justify-center gap-1.5 rounded-sm bg-input text-[13px] text-text hover:bg-border-strong"
           onClick={() => useUi.getState().setConnectDialog(true)}
         >
           <Plus {...I} /> Connect MCP service

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ChevronDown, Copy, DoorOpen, FileDown, FileUp, FolderOpen, FolderPlus, LayoutTemplate, PackagePlus, Plus, Search, Trash2, Workflow } from "lucide-react";
+import { ChevronDown, Copy, DoorOpen, FileDown, FileUp, FolderOpen, FolderPlus, LayoutTemplate, Package, PackagePlus, Plus, Search, Trash2, Workflow } from "lucide-react";
 import type { WorkspaceSummary } from "@polymuse/persistence";
 import {
   TEMPLATES,
@@ -48,6 +48,7 @@ export function TitleBar() {
               "separator",
               { label: "New module…", icon: <PackagePlus {...ICON} />, onSelect: () => setNewModule(true) },
               { label: "New workflow", icon: <Workflow {...ICON} />, onSelect: () => void newWorkflowFile() },
+              { label: "Extensions", hint: "Ctrl+Shift+X", icon: <Package {...ICON} />, onSelect: () => useUi.getState().showSide("extensions") },
               "separator",
               { label: "Close project", icon: <DoorOpen {...ICON} />, onSelect: () => void closeProject() }
             ] as MenuEntry[])
@@ -108,7 +109,7 @@ export function TitleBar() {
       </div>
 
       <button
-        className="flex h-[24px] w-[min(520px,40vw)] items-center gap-2 rounded-md border border-border-strong bg-[#242424] px-2.5 text-[12.5px] text-muted hover:border-[#4a4a4a] hover:text-text"
+        className="flex h-[24px] w-[min(520px,40vw)] items-center gap-2 rounded-md border border-border-strong bg-toolbar px-2.5 text-[12.5px] text-muted hover:border-[#4a4a4a] hover:text-text"
         onClick={() => setPalette(true)}
         title="Command palette (Ctrl+K)"
       >

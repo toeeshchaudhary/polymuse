@@ -7,6 +7,7 @@ import { loader } from "@monaco-editor/react";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import JsonWorker from "monaco-editor/language/json/json.worker?worker";
 import TsWorker from "monaco-editor/language/typescript/ts.worker?worker";
+import { onMonacoReady } from "./contributions";
 
 self.MonacoEnvironment = {
   getWorker(_id: string, label: string) {
@@ -50,5 +51,8 @@ for (const defaults of [ts.typescriptDefaults, ts.javascriptDefaults]) {
 }
 
 loader.config({ monaco });
+
+// Apply an installed theme and register installed snippet packs on first load.
+onMonacoReady(monaco);
 
 export { monaco };

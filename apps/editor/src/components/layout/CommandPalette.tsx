@@ -13,6 +13,7 @@ import { useRuntime } from "../../stores/runtime";
 import { useUi } from "../../stores/ui";
 import { useEditor } from "../../stores/editor";
 import { useWorkspace } from "../../stores/workspace";
+import { useExtensions } from "../../stores/extensions";
 
 interface Item {
   id: string;
@@ -55,6 +56,24 @@ export function CommandPalette() {
           ...appNames.map((a) => ({ id: `run-app-${a}`, label: `Run app: ${a}`, run: () => report(runApp(a)) })),
           { id: "open-folder", label: "Open folder…", run: () => report(openProjectDialog()) },
           { id: "new-workflow", label: "New workflow", run: () => report(newWorkflowFile()) },
+          {
+            id: "extensions-browse",
+            label: "Extensions: Browse Open VSX",
+            hint: "Ctrl+Shift+X",
+            run: () => {
+              useUi.getState().showSide("extensions");
+              useExtensions.getState().setTab("browse");
+            }
+          },
+          {
+            id: "extensions-installed",
+            label: "Extensions: Show installed",
+            run: () => {
+              useUi.getState().showSide("extensions");
+              useExtensions.getState().setTab("installed");
+            }
+          },
+          { id: "extensions-vsix", label: "Extensions: Install from VSIX…", run: () => report(useExtensions.getState().installVsix()) },
           { id: "start-all", label: "Start all Gateways", run: () => report(desktop?.gateways.startAll()) },
           { id: "terminal", label: "Toggle terminal", hint: "Ctrl+`", run: () => useUi.getState().setBottomTab("shell") },
           { id: "close-project", label: "Close project (back to Welcome)", run: () => report(closeProject()) },
@@ -136,11 +155,11 @@ export function CommandPalette() {
       <div
         role="dialog"
         aria-label="Command palette"
-        className="w-[600px] max-w-[92vw] overflow-hidden rounded-md border border-border-strong bg-[#202020] shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
+        className="w-[600px] max-w-[92vw] overflow-hidden rounded-md border border-border-strong bg-elevated shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="p-1.5">
-          <div className="flex h-[28px] items-center gap-2 rounded-sm border border-accent bg-[#313131] px-2">
+          <div className="flex h-[28px] items-center gap-2 rounded-sm border border-accent bg-input px-2">
             <Search size={14} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden />
             <input
               autoFocus

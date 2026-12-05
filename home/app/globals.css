@@ -1507,6 +1507,30 @@ output {
   color: var(--muted);
   font-size: 14px;
 }
+.docs-guide-link {
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.docs-table {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 16px 0;
+}
+.docs-table table {
+  margin: 0;
+}
+.docs-manual blockquote {
+  margin: 18px 0;
+  padding: 0 0 0 16px;
+  border-left: 2px solid #555;
+}
+.docs-manual hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 28px 0;
+}
 .snippet {
   margin: 16px 0;
 }

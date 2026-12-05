@@ -6,6 +6,7 @@ import { desktop } from "../../lib/desktop";
 import { languageFor, loadMonaco } from "../../lib/monaco-models";
 import { cx } from "../../lib/ui";
 import { useMuse } from "../../stores/muse";
+import { currentMonacoTheme } from "../../lib/contributions";
 
 /** Before/after review of one Muse turn: file list on the left, a Monaco diff on the right. */
 export function MuseReview() {
@@ -36,7 +37,7 @@ export function MuseReview() {
   return (
     <dialog
       ref={dialog}
-      className="m-auto h-[86vh] w-[1180px] max-w-[94vw] rounded-md border border-border-strong bg-[#202020] p-0 text-text shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop:bg-black/50"
+      className="m-auto h-[86vh] w-[1180px] max-w-[94vw] rounded-md border border-border-strong bg-elevated p-0 text-text shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop:bg-black/50"
       onClose={() => setTurn(null)}
       aria-labelledby="muse-review-title"
     >
@@ -96,7 +97,7 @@ function DiffView({ file }: { file: MuseDiffFile }) {
       const modified = monaco.editor.createModel(file.after ?? "", lang);
       models.push(original, modified);
       editor = monaco.editor.createDiffEditor(host.current, {
-        theme: "polymuse-dark",
+        theme: currentMonacoTheme(),
         automaticLayout: true,
         readOnly: true,
         originalEditable: false,

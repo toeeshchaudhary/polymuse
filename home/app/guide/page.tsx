@@ -1,10 +1,11 @@
 import GuideIndex from "@/components/GuideIndex";
+import Link from "next/link";
 import { guide, guideIndex } from "./sections";
 
 export const metadata = {
   title: "Documentation",
   description:
-    "Install Polymuse, run the sample project, expose your own function and read the runtime requirements for all seven languages.",
+    "Install Polymuse, run the sample project, expose your own functions, connect an existing MCP server and read the runtime requirements for all seven languages.",
   alternates: { canonical: "/guide" }
 };
 
@@ -17,7 +18,8 @@ export default function Guide() {
           <h1>Workflows in Polymuse</h1>
           <p>
             Install the desktop app, run the supplied project, then add a function of your own. The sample uses Python
-            for statistics and TypeScript for reporting.
+            for statistics and TypeScript for reporting. The full engineering reference is in{" "}
+            <Link href="/docs">Docs</Link>.
           </p>
         </header>
         {guide.flatMap(({ sections }) =>

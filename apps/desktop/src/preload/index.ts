@@ -107,6 +107,25 @@ const api: PolymuseDesktopApi = {
     onLog: (cb) => on(IPC.appsLog, cb),
     onWorkflowLog: (cb) => on(IPC.workflowApiLog, cb)
   },
+
+  extensions: {
+    search: (query, opts) => invoke(IPC.extSearch, query, opts),
+    details: (namespace, name, version, targetPlatform) => invoke(IPC.extDetails, namespace, name, version, targetPlatform),
+    icon: (url) => invoke(IPC.extIcon, url),
+    list: () => invoke(IPC.extList),
+    install: (req) => invoke(IPC.extInstall, req),
+    installVsix: () => invoke(IPC.extInstallVsix),
+    update: (id) => invoke(IPC.extUpdate, id),
+    rollback: (id) => invoke(IPC.extRollback, id),
+    setEnabled: (id, enabled) => invoke(IPC.extSetEnabled, id, enabled),
+    uninstall: (id) => invoke(IPC.extUninstall, id),
+    themes: () => invoke(IPC.extThemes),
+    snippets: () => invoke(IPC.extSnippets),
+    activeTheme: () => invoke(IPC.extActiveTheme),
+    setActiveTheme: (id) => invoke(IPC.extSetActiveTheme, id),
+    onProgress: (cb) => on(IPC.extProgress, cb),
+    onChanged: (cb) => on(IPC.extChanged, cb)
+  },
   app: {
     version: () => invoke(IPC.appVersion),
     openExternal: (url) => invoke(IPC.appOpenExternal, url),

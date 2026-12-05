@@ -62,7 +62,7 @@ export function NodeLibrary() {
       <SideHeader title="Functions" />
       <div className="px-3 pb-2">
         <input
-          className="h-[26px] w-full rounded-sm border border-border-strong bg-[#313131] px-2 text-[13px] text-bright placeholder:text-muted focus:border-accent focus:outline-none"
+          className="h-[26px] w-full rounded-sm border border-border-strong bg-input px-2 text-[13px] text-bright placeholder:text-muted focus:border-accent focus:outline-none"
           placeholder="Search functions"
           aria-label="Search functions"
           value={q}

@@ -213,6 +213,183 @@ export interface MuseTestResult {
   detail: string;
 }
 
+/* ---------- Extensions (Open VSX) ---------- */
+
+/** Where an installed package came from. */
+export type ExtensionSource = "registry" | "vsix";
+
+/** A kind of contribution a package declares, as far as Polymuse looks at it. */
+export type ExtensionFeatureKind = "themes" | "snippets" | "commands" | "languages" | "grammars" | "other";
+
+/**
+ * - supported: declarative contributions Polymuse activates (themes, snippets) and no code entry point.
+ * - partial: declarative contributions plus code, or code only (installed, but code won't run yet).
+ * - unsupported: nothing Polymuse can activate.
+ * - unknown: not inspected yet (a catalog search result).
+ */
+export type ExtensionCompatibility = "supported" | "partial" | "unsupported" | "unknown";
+
+export interface ExtensionFeature {
+  kind: ExtensionFeatureKind;
+  /** Human label, e.g. "3 color themes" or "Python snippets". */
+  label: string;
+  /** True when Polymuse activates it without an extension host. */
+  declarative: boolean;
+}
+
+export interface ExtensionSummary {
+  /** namespace.name */
+  id: string;
+  namespace: string;
+  name: string;
+  displayName: string;
+  publisher: string;
+  version: string;
+  targetPlatform?: string;
+  description: string;
+  downloadCount: number;
+  averageRating?: number;
+  reviewCount?: number;
+  timestamp?: string;
+  iconUrl?: string;
+  verified?: boolean;
+  deprecated?: boolean;
+  features: ExtensionFeature[];
+  compatibility: ExtensionCompatibility;
+  /** Present when the package is installed. */
+  installedVersion?: string;
+  installed?: boolean;
+  enabled?: boolean;
+  updateAvailable?: boolean;
+}
+
+export interface ExtensionVersion {
+  version: string;
+  targetPlatform?: string;
+  timestamp?: string;
+  engines?: Record<string, string>;
+  downloadUrl?: string;
+  /** URL of the registry digest file, when the registry publishes one. */
+  sha256Url?: string;
+}
+
+export interface ExtensionSearchOptions {
+  size?: number;
+  offset?: number;
+  /** "relevance" (default), "downloadCount", "averageRating", "timestamp", "name". */
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
+}
+
+export interface ExtensionSearchResult {
+  extensions: ExtensionSummary[];
+  total: number;
+  offset: number;
+  /** True when the registry rate-limited this request; the UI should show a retry. */
+  rateLimited?: boolean;
+}
+
+export interface ExtensionDetails extends ExtensionSummary {
+  versions: ExtensionVersion[];
+  categories: string[];
+  tags: string[];
+  license?: string;
+  repository?: string;
+  homepage?: string;
+  bugs?: string;
+  changelogUrl?: string;
+  readmeUrl?: string;
+  /** README text fetched in the main process (untrusted; render as text). */
+  readme?: string;
+  engineRange?: string;
+  activationEvents: string[];
+  dependencies: string[];
+  contributionIds: string[];
+  compatibilityDetail: string;
+}
+
+export interface ExtensionInstallRequest {
+  namespace: string;
+  name: string;
+  /** Defaults to the newest stable universal release. */
+  version?: string;
+  targetPlatform?: string;
+}
+
+export interface InstalledExtension {
+  id: string;
+  namespace: string;
+  name: string;
+  displayName: string;
+  description: string;
+  publisher: string;
+  version: string;
+  targetPlatform: string;
+  source: ExtensionSource;
+  /** sha256 of the original VSIX, when the registry supplied one. */
+  digest: string | null;
+  enabled: boolean;
+  installedAt: number;
+  updatedAt: number;
+  /** Version this package was updated from, while its directory is still on disk. */
+  previousVersion: string | null;
+  features: ExtensionFeature[];
+  compatibility: ExtensionCompatibility;
+  compatibilityDetail: string;
+  iconUrl?: string;
+  /** Where a local VSIX came from (path), for display. */
+  origin?: string;
+}
+
+export interface ExtensionThemeToken {
+  scope?: string | string[];
+  settings: { foreground?: string; background?: string; fontStyle?: string };
+}
+
+/** A theme package contribution, resolved and mapped for Monaco and the Polymuse shell. */
+export interface ExtensionTheme {
+  /** packageId/themeId, e.g. "GitHub.github-vscode-theme/github-dark" */
+  id: string;
+  packageId: string;
+  packageName: string;
+  themeId: string;
+  label: string;
+  uiTheme: "vs-dark" | "vs" | "hc-black" | "hc-light";
+  colors: Record<string, string>;
+  tokenColors: ExtensionThemeToken[];
+  /** CSS custom properties for the Polymuse shell and canvas. */
+  cssVars: Record<string, string>;
+}
+
+export interface ExtensionSnippet {
+  name: string;
+  prefix: string[];
+  body: string[];
+  description?: string;
+  scope?: string;
+}
+
+export interface ExtensionSnippetSet {
+  /** packageId/language/index */
+  id: string;
+  packageId: string;
+  packageName: string;
+  /** VS Code language id, or "global". */
+  language: string;
+  snippets: ExtensionSnippet[];
+}
+
+export type ExtensionProgressPhase = "download" | "verify" | "extract" | "install" | "remove" | "done" | "error";
+
+export interface ExtensionProgress {
+  /** namespace.name, or the VSIX file name while it is being read. */
+  id: string;
+  phase: ExtensionProgressPhase;
+  received?: number;
+  total?: number;
+  message: string;
+}
+
 export interface PolymuseDesktopApi {
   readonly platform: "win32" | "darwin" | "linux";
   /** ws:// URL of the execution host embedded in the main process. */
@@ -299,6 +476,29 @@ export interface PolymuseDesktopApi {
     onBusy(cb: (busy: boolean) => void): () => void;
     onOpen(cb: (target: MuseOpenTarget) => void): () => void;
     onUsage(cb: (usage: MuseUsage) => void): () => void;
+  };
+
+  /** Open VSX packages: discovery, install, activation and lifecycle. */
+  extensions: {
+    search(query: string, opts?: ExtensionSearchOptions): Promise<ExtensionSearchResult>;
+    details(namespace: string, name: string, version?: string, targetPlatform?: string): Promise<ExtensionDetails>;
+    /** Icon bytes fetched in the main process and returned as a data URL; null when unavailable. */
+    icon(url?: string): Promise<string | null>;
+    list(): Promise<InstalledExtension[]>;
+    install(req: ExtensionInstallRequest): Promise<InstalledExtension>;
+    /** Native file picker; resolves null when the user cancels. */
+    installVsix(): Promise<InstalledExtension | null>;
+    update(id: string): Promise<InstalledExtension>;
+    rollback(id: string): Promise<InstalledExtension>;
+    setEnabled(id: string, enabled: boolean): Promise<InstalledExtension>;
+    uninstall(id: string): Promise<void>;
+    themes(): Promise<ExtensionTheme[]>;
+    snippets(): Promise<ExtensionSnippetSet[]>;
+    /** Active theme ref (packageId/themeId), or null for Polymuse Dark. */
+    activeTheme(): Promise<string | null>;
+    setActiveTheme(id: string | null): Promise<void>;
+    onProgress(cb: (e: ExtensionProgress) => void): () => void;
+    onChanged(cb: (list: InstalledExtension[]) => void): () => void;
   };
 
   /** Full-stack apps under apps/ in the project: run, stop, read logs. */
@@ -407,5 +607,21 @@ export const IPC = {
   appsCreate: "apps:create",
   appsState: "apps:state",
   appsLog: "apps:log",
-  workflowApiLog: "workflowApi:log"
+  workflowApiLog: "workflowApi:log",
+  extSearch: "ext:search",
+  extDetails: "ext:details",
+  extIcon: "ext:icon",
+  extList: "ext:list",
+  extInstall: "ext:install",
+  extInstallVsix: "ext:installVsix",
+  extUpdate: "ext:update",
+  extRollback: "ext:rollback",
+  extSetEnabled: "ext:setEnabled",
+  extUninstall: "ext:uninstall",
+  extThemes: "ext:themes",
+  extSnippets: "ext:snippets",
+  extActiveTheme: "ext:activeTheme",
+  extSetActiveTheme: "ext:setActiveTheme",
+  extProgress: "ext:progress",
+  extChanged: "ext:changed"
 } as const;

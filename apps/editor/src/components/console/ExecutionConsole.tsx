@@ -20,7 +20,7 @@ const LANG_COLOR: Record<string, string> = {
   NATIVE: "text-muted"
 };
 
-const sel = "h-[22px] min-w-[72px] max-w-[160px] shrink truncate rounded-sm border border-border-strong bg-[#313131] px-1.5 text-[12.5px] text-text outline-none focus:border-accent";
+const sel = "h-[22px] min-w-[72px] max-w-[160px] shrink truncate rounded-sm border border-border-strong bg-input px-1.5 text-[12.5px] text-text outline-none focus:border-accent";
 
 /** Structured, chronological execution trace (PRD §7.6) with filters. */
 export function ExecutionConsole() {

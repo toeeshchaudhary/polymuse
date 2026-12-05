@@ -40,7 +40,7 @@ export function Menu({ x, y, entries, onClose, minWidth = 220 }: { x: number; y:
     <div
       ref={ref}
       role="menu"
-      className="fixed z-[60] max-h-[70vh] overflow-y-auto rounded-md border border-border-strong bg-[#202020] py-1 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+      className="fixed z-[60] max-h-[70vh] overflow-y-auto rounded-md border border-border-strong bg-elevated py-1 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
       style={{ left, top, minWidth }}
       onKeyDown={(e) => {
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;

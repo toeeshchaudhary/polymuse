@@ -53,6 +53,24 @@ interface InvocationAdapter {
   host).
 - `LocalInvocationAdapter`: native input, utility and output nodes.
 
+## Function sources
+
+A node is always a `FunctionDefinition`; the editor never has a second, hand-written node registry.
+The four sources are:
+
+| Source | `serviceId` | `invocation` | Produced by |
+|---|---|---|---|
+| Project module Gateway | `mod:<module>` | `mcp` | Desktop `gateways.ts` after build/start; MCP `tools/list` |
+| External MCP server | `svc_…` | `mcp` | *Connect MCP service* → `McpConnection` → `tools/list` |
+| Generated Graft | from `graft.config.json` | `graft` | `GraftManager` loading the package; methods from config or reflection |
+| Polymuse built-ins | `polymuse.native` | `local` | `packages/integrations/src/local/functions.ts` |
+
+Normalisation (`packages/integrations/src/mcp/normalization.ts`) turns JSON Schema into typed ports,
+unwraps `{ value }` / `{ result }` outputs, detects scalar-only schemas, and applies the JSON-text
+wire convention. `FunctionRegistry.resolve` re-binds nodes by method-name tail when a Gateway's tool
+names change. Manual creation routes, the node contract and troubleshooting are in
+[`CREATING-NODES.md`](CREATING-NODES.md).
+
 ## Data model
 
 See `packages/core/src/schema/types.ts`, which follows PRD §11. A workflow JSON stores graph, function
@@ -68,12 +86,26 @@ Electron main ──────────────────────
   gateways.ts    one gg per module: free ports (8101+/8001+), build, spawn (cwd .polymuse/run/<m>),
                  MCP-initialize readiness, debounced restart on save, process-tree kill
   host.ts        the same execution host as apps/execution-host, embedded on a random port
+  workflow-api.ts  private HTTP API a full-stack app uses to run project workflows
+  muse/          built-in coding agent: model client, tools, sessions, snapshots, app templates
+  apps.ts        full-stack app lifecycle (install, dev server, preview, logs)
+  extensions/    Open VSX download, validation, themes and snippets
   pty.ts         node-pty shells (bundled ConPTY on Windows)
         │ IPC (typed in packages/ide-protocol, exposed as window.polymuse by a sandboxed preload)
 Renderer = apps/editor, served from polymuse://app
   module Gateways appear as services "mod:<module>"; when a Gateway's generation bumps
   (restart after save) the renderer re-discovers its functions and re-binds nodes.
+  Muse writes the same project files, workflows and app folders through the same IPC services.
 ```
 
 The renderer still runs in a plain browser (`pnpm dev`); desktop-only views (Explorer, Workflows, Output,
-Terminal) hide themselves when `window.polymuse` is absent.
+Terminal, Preview, Extensions) hide themselves when `window.polymuse` is absent.
+
+## Documentation map
+
+- [`README.md`](README.md) — documentation index and maintenance rules.
+- [`CREATING-NODES.md`](CREATING-NODES.md) — manual routes from source code to nodes.
+- [`GRAFTCODE.md`](GRAFTCODE.md) — verified `gg` behaviour, MCP limits, wire convention.
+- [`AGENT-PLAN.md`](AGENT-PLAN.md) — Muse architecture, tools, trust and model provider.
+- [`EXTENSIONS.md`](EXTENSIONS.md) — Open VSX support and storage.
+- [`PRD.md`](PRD.md) — implementation status.

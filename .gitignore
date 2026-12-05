@@ -37,6 +37,7 @@ apps/desktop/dist-installer*/
 # local scratch + personal tooling
 .gg-run/
 .claude/
+.graftcode/
 
 # Sample projects the dev app copies into the repo root when run from here
 /Sample [0-9]*/

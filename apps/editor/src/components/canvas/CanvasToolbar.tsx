@@ -27,7 +27,7 @@ export function CanvasToolbar() {
       <div className="flex items-center gap-0.5 rounded-md border border-border-strong bg-panel p-1 shadow-[0_4px_14px_rgba(0,0,0,0.35)]" role="toolbar" aria-label="Canvas">
         {running ? (
           <button
-            className="flex h-[26px] items-center gap-1.5 rounded-sm bg-[#313131] px-2.5 text-[13px] text-bright hover:bg-[#3c3c3c]"
+            className="flex h-[26px] items-center gap-1.5 rounded-sm bg-input px-2.5 text-[13px] text-bright hover:bg-border-strong"
             title="Stop the run"
             onClick={() => useRuntime.getState().cancel()}
           >

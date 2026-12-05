@@ -12,6 +12,7 @@ const museFacts = [
 ] as const;
 
 const reading = [
+  ["Create a node by hand", "Write a public static method in any of seven languages; save and it becomes a typed node.", "/docs/creating-nodes"],
   ["Build a full-stack app", "Describe it or paste a spec; Muse builds, tests and previews a React + API + database app.", "/guide#fullstack"],
   ["Code it yourself", "Write a typed function, connect it on the canvas and run it.", "/guide#by-hand"],
   ["Debug a partial run", "Find the first failed node and inspect the value it received.", "/guide#debugging"]

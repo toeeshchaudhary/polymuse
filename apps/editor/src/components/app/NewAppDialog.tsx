@@ -48,7 +48,7 @@ export function NewAppDialog() {
   return (
     <dialog
       ref={dialog}
-      className="m-auto w-[520px] max-w-[92vw] rounded-md border border-border-strong bg-[#202020] p-0 text-text shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop:bg-black/50"
+      className="m-auto w-[520px] max-w-[92vw] rounded-md border border-border-strong bg-elevated p-0 text-text shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop:bg-black/50"
       onClose={() => setOpen(false)}
       aria-labelledby="new-app-title"
     >
@@ -69,7 +69,7 @@ export function NewAppDialog() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="habit-tracker"
-          className="mt-1 h-[28px] w-full rounded-sm border border-border-strong bg-[#313131] px-2 text-[13px] text-bright outline-none focus:border-accent"
+          className="mt-1 h-[28px] w-full rounded-sm border border-border-strong bg-input px-2 text-[13px] text-bright outline-none focus:border-accent"
           aria-invalid={!!error}
           aria-describedby="app-name-help"
         />
