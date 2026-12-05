@@ -24,7 +24,8 @@ export const guide: GuideGroup[] = [
           <ol>
             <li>
               <a href={site.downloadHref}>Download Polymuse for Windows x64</a> and open the app. Choose{" "}
-              <strong>Create sample project</strong> on the welcome screen and select a folder.
+              <strong>Open the sample project</strong> on the welcome screen. Polymuse copies it into
+              your Documents\Polymuse folder and opens it.
             </li>
             <li>
               Open Services and locate or install Graftcode Gateway. Start the Python and TypeScript modules if needed.
