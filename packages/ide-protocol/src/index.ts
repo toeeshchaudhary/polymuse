@@ -315,6 +315,8 @@ export interface PolymuseDesktopApi {
     create(name: string, title?: string): Promise<string>;
     onState(cb: (s: AppProcState) => void): () => void;
     onLog(cb: (e: { app: string; lines: string[] }) => void): () => void;
+    /** Log lines from workflows run through the workflow API (for the run trace). */
+    onWorkflowLog(cb: (e: { at: string; level: "debug" | "info" | "success" | "warn" | "error"; message: string; runId: string; nodeId?: string; language?: string }) => void): () => void;
   };
 
   app: {
@@ -404,5 +406,6 @@ export const IPC = {
   appsInstall: "apps:install",
   appsCreate: "apps:create",
   appsState: "apps:state",
-  appsLog: "apps:log"
+  appsLog: "apps:log",
+  workflowApiLog: "workflowApi:log"
 } as const;
