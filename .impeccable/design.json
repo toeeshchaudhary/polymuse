@@ -1,0 +1,753 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T16:37:07.468Z",
+  "title": "Design System: Polymuse",
+  "extensions": {
+    "colorMeta": {
+      "obsidian": {
+        "role": "neutral",
+        "displayName": "Obsidian",
+        "canonical": "oklch(23.9% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "oklch(20.9% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "oklch(28.9% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "overlay": {
+        "role": "neutral",
+        "displayName": "Overlay",
+        "canonical": "oklch(24.4% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "control": {
+        "role": "neutral",
+        "displayName": "Control",
+        "canonical": "oklch(31.3% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "canonical": "oklch(29.5% 0.005 219.6)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#232526",
+          "#3f4344",
+          "#5e6263",
+          "#7f8384",
+          "#a2a6a7",
+          "#c6cacb",
+          "#eceff0"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Selected",
+        "canonical": "oklch(33.9% 0.010 285.8)",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252529",
+          "#414147",
+          "#606067",
+          "#818188",
+          "#a4a4ab",
+          "#c8c8d0",
+          "#eeeef3"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "oklch(28.9% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Border Strong",
+        "canonical": "oklch(35.6% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text",
+        "canonical": "oklch(84.5% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "bright": {
+        "role": "neutral",
+        "displayName": "Bright",
+        "canonical": "oklch(92.8% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "oklch(69.6% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint",
+        "canonical": "oklch(63.7% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Dark Modern Blue",
+        "canonical": "oklch(56.8% 0.167 251.3)",
+        "tonalRamp": [
+          "#000b1d",
+          "#002649",
+          "#01437a",
+          "#0062af",
+          "#1c84e1",
+          "#57a9fe",
+          "#a1cdff",
+          "#e4f0fe"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Pressed Blue",
+        "canonical": "oklch(53.2% 0.154 250.9)",
+        "tonalRamp": [
+          "#000b1d",
+          "#002648",
+          "#004379",
+          "#0363ae",
+          "#2a85da",
+          "#55a9ff",
+          "#a1cefe",
+          "#e3f0ff"
+        ]
+      },
+      "accent-text": {
+        "role": "primary",
+        "displayName": "Signal Blue Text",
+        "canonical": "oklch(71.8% 0.149 248.2)",
+        "tonalRamp": [
+          "#000c1c",
+          "#002645",
+          "#024474",
+          "#0164a8",
+          "#2487d6",
+          "#4eabfd",
+          "#9ecffe",
+          "#e3f0fe"
+        ]
+      },
+      "success": {
+        "role": "secondary",
+        "displayName": "Run Green",
+        "canonical": "oklch(69.5% 0.181 145.6)",
+        "tonalRamp": [
+          "#001001",
+          "#002f08",
+          "#005114",
+          "#037622",
+          "#159d33",
+          "#49c258",
+          "#75e77f",
+          "#caffcc"
+        ]
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "Blocked Amber",
+        "canonical": "oklch(72.0% 0.140 79.9)",
+        "tonalRamp": [
+          "#120900",
+          "#332100",
+          "#583c00",
+          "#7f5900",
+          "#a97807",
+          "#d39a23",
+          "#f7bf57",
+          "#ffeccd"
+        ]
+      },
+      "error": {
+        "role": "secondary",
+        "displayName": "Failure Red",
+        "canonical": "oklch(66.5% 0.205 27.0)",
+        "tonalRamp": [
+          "#1f0000",
+          "#4d0003",
+          "#80020a",
+          "#b80112",
+          "#e33c37",
+          "#ff7368",
+          "#ffb3a9",
+          "#ffe9e6"
+        ]
+      },
+      "python": {
+        "role": "tertiary",
+        "displayName": "Python Gold",
+        "canonical": "oklch(82.5% 0.097 82.3)",
+        "tonalRamp": [
+          "#110a00",
+          "#322200",
+          "#563d02",
+          "#7c5b0c",
+          "#9f7c37",
+          "#c39f5b",
+          "#e8c481",
+          "#ffecca"
+        ]
+      },
+      "typescript": {
+        "role": "tertiary",
+        "displayName": "TypeScript Blue",
+        "canonical": "oklch(56.7% 0.140 253.3)",
+        "tonalRamp": [
+          "#000b1f",
+          "#00254b",
+          "#00427e",
+          "#1662ae",
+          "#3e84d3",
+          "#61a8fa",
+          "#a4cdfe",
+          "#e4f0fe"
+        ]
+      },
+      "javascript": {
+        "role": "tertiary",
+        "displayName": "JavaScript Yellow",
+        "canonical": "oklch(82.5% 0.141 93.1)",
+        "tonalRamp": [
+          "#100b00",
+          "#2e2401",
+          "#504001",
+          "#755f00",
+          "#9c8006",
+          "#c3a21e",
+          "#e8c754",
+          "#ffeeb8"
+        ]
+      },
+      "java": {
+        "role": "tertiary",
+        "displayName": "Java Burnt Orange",
+        "canonical": "oklch(66.1% 0.139 58.2)",
+        "tonalRamp": [
+          "#160700",
+          "#3b1c01",
+          "#643402",
+          "#914d02",
+          "#be6a14",
+          "#e58d42",
+          "#ffb781",
+          "#ffeadb"
+        ]
+      },
+      "csharp": {
+        "role": "tertiary",
+        "displayName": "C# Plum",
+        "canonical": "oklch(54.6% 0.137 329.7)",
+        "tonalRamp": [
+          "#170216",
+          "#3d0d3b",
+          "#671d64",
+          "#8a3f86",
+          "#af61a9",
+          "#d484ce",
+          "#faa9f3",
+          "#fee6fb"
+        ]
+      },
+      "php": {
+        "role": "tertiary",
+        "displayName": "PHP Lavender",
+        "canonical": "oklch(66.9% 0.068 274.7)",
+        "tonalRamp": [
+          "#080a17",
+          "#1e233c",
+          "#373f66",
+          "#565e88",
+          "#767fab",
+          "#98a2d0",
+          "#bcc7f5",
+          "#e9eeff"
+        ]
+      },
+      "ruby": {
+        "role": "tertiary",
+        "displayName": "Ruby Red",
+        "canonical": "oklch(56.0% 0.190 27.8)",
+        "tonalRamp": [
+          "#1f0000",
+          "#4d0002",
+          "#800106",
+          "#b41617",
+          "#dd453c",
+          "#fe7466",
+          "#ffb3a9",
+          "#ffe9e5"
+        ]
+      },
+      "native": {
+        "role": "tertiary",
+        "displayName": "Built-in Grey",
+        "canonical": "oklch(63.7% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "port-number": {
+        "role": "tertiary",
+        "displayName": "Number Port Teal",
+        "canonical": "oklch(76.0% 0.115 177.2)",
+        "tonalRamp": [
+          "#000f0b",
+          "#002d25",
+          "#024e41",
+          "#007260",
+          "#079881",
+          "#3fbca4",
+          "#6ee1c8",
+          "#bcffee"
+        ]
+      },
+      "port-array": {
+        "role": "tertiary",
+        "displayName": "Array Port Orchid",
+        "canonical": "oklch(70.2% 0.109 329.4)",
+        "tonalRamp": [
+          "#150414",
+          "#391537",
+          "#60295d",
+          "#83487f",
+          "#a669a2",
+          "#cb8cc6",
+          "#f0b0eb",
+          "#ffe5fc"
+        ]
+      },
+      "port-object": {
+        "role": "tertiary",
+        "displayName": "Object Port Tan",
+        "canonical": "oklch(80.0% 0.086 85.1)",
+        "tonalRamp": [
+          "#110a00",
+          "#312200",
+          "#553e00",
+          "#775d1f",
+          "#9a7e42",
+          "#bea165",
+          "#e2c68a",
+          "#ffedc7"
+        ]
+      },
+      "value-number": {
+        "role": "tertiary",
+        "displayName": "Number Value Sage",
+        "canonical": "oklch(82.3% 0.059 134.9)",
+        "tonalRamp": [
+          "#070d04",
+          "#1c2a15",
+          "#344929",
+          "#536947",
+          "#738b67",
+          "#96ae89",
+          "#bad2ad",
+          "#e4f5db"
+        ]
+      },
+      "value-string": {
+        "role": "tertiary",
+        "displayName": "String Value Terracotta",
+        "canonical": "oklch(71.0% 0.083 43.2)",
+        "tonalRamp": [
+          "#160602",
+          "#3c1a0c",
+          "#65311b",
+          "#88513a",
+          "#ac725a",
+          "#d2947b",
+          "#f7b9a0",
+          "#feeae1"
+        ]
+      },
+      "value-boolean": {
+        "role": "tertiary",
+        "displayName": "Boolean Value Blue",
+        "canonical": "oklch(67.1% 0.112 245.5)",
+        "tonalRamp": [
+          "#000c1a",
+          "#002743",
+          "#014571",
+          "#1b669c",
+          "#4288c1",
+          "#66ace7",
+          "#9ad0ff",
+          "#e2f1fe"
+        ]
+      },
+      "value-key": {
+        "role": "tertiary",
+        "displayName": "Key Pale Blue",
+        "canonical": "oklch(86.3% 0.080 232.1)",
+        "tonalRamp": [
+          "#000d16",
+          "#01293a",
+          "#024863",
+          "#296987",
+          "#4d8baa",
+          "#70aecf",
+          "#95d3f4",
+          "#ddf2fe"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The Polymuse wordmark on the Welcome screen only."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Dialog titles (semibold), the inspector's selected-object name, Welcome section headings."
+      },
+      "node-title": {
+        "displayName": "Node title",
+        "purpose": "The function name on a canvas node."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default for all UI text, list rows, tabs, buttons, toasts."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Filter selects, the command-center field, helper paragraphs, empty-state copy."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Status bar, toolbar counts, node error strips."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase region titles: side-bar views, collapsible sections, inspector sections; panel tabs at 11.5px regular."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Run trace, value editors, inspector parameter fields."
+      },
+      "code-small": {
+        "displayName": "Code small",
+        "purpose": "Port names, types, literal previews, durations, remote names on nodes."
+      }
+    },
+    "shadows": [
+      {
+        "name": "node-lift",
+        "value": "0 6px 18px -10px rgba(0,0,0,0.8)",
+        "purpose": "Canvas node cards; tight contact shadow against the dot grid."
+      },
+      {
+        "name": "canvas-chrome",
+        "value": "0 4px 14px rgba(0,0,0,0.35)",
+        "purpose": "The floating canvas toolbar."
+      },
+      {
+        "name": "canvas-controls",
+        "value": "0 2px 8px rgba(0,0,0,0.36)",
+        "purpose": "React Flow zoom controls."
+      },
+      {
+        "name": "popover",
+        "value": "0 8px 24px rgba(0,0,0,0.5)",
+        "purpose": "Menus and toasts."
+      },
+      {
+        "name": "modal",
+        "value": "0 16px 48px rgba(0,0,0,0.55)",
+        "purpose": "Dialogs and the command palette, over a 50% black backdrop."
+      }
+    ],
+    "motion": [
+      {
+        "name": "edge-flow",
+        "value": "stroke-dasharray 6 4; dashoffset -10 over 0.6s linear infinite",
+        "purpose": "Edge flowing into a running node. Disabled under reduced motion."
+      },
+      {
+        "name": "node-progress",
+        "value": "1.1s cubic-bezier(0.22, 1, 0.36, 1) infinite",
+        "purpose": "2px indeterminate accent-text line along a running node's top edge. Disabled under reduced motion."
+      },
+      {
+        "name": "reveal",
+        "value": "opacity 150ms",
+        "purpose": "Hover reveal of side-header actions and the resize sash."
+      },
+      {
+        "name": "fit-view",
+        "value": "300ms",
+        "purpose": "Canvas fit-view and auto-layout camera moves."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Run Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single primary action: Run workflow (Ctrl+Enter) in the canvas toolbar.",
+      "html": "<button class=\"ds-btn-run\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polygon points=\"6 3 20 12 6 21 6 3\"/></svg>Run</button>",
+      "css": ".ds-btn-run { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--color-accent, #0078d4); color: #fff; font: 400 13px/1 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; } .ds-btn-run:hover { background: var(--color-accent-hover, #026ec1); } .ds-btn-run:focus-visible { outline: 1px solid var(--color-accent, #0078d4); outline-offset: -1px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Stop, New workflow, inspector actions.",
+      "html": "<button class=\"ds-btn-secondary\">New workflow</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border: 0; border-radius: 4px; background: #313131; color: var(--color-text, #cccccc); font: 400 13px/1 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; } .ds-btn-secondary:hover { background: var(--color-border-strong, #3c3c3c); } .ds-btn-secondary:focus-visible { outline: 1px solid var(--color-accent, #0078d4); outline-offset: -1px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Search and naming fields in panels; mono variant for values.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search functions\" />",
+      "css": ".ds-input { height: 26px; width: 240px; padding: 0 8px; border: 1px solid var(--color-border-strong, #3c3c3c); border-radius: 4px; background: #313131; color: var(--color-bright, #e7e7e7); font: 400 13px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; outline: none; caret-color: var(--color-bright, #e7e7e7); } .ds-input::placeholder { color: var(--color-faint, #8b8b8b); } .ds-input:focus, .ds-input:focus-visible { border-color: var(--color-accent, #0078d4); }"
+    },
+    {
+      "name": "Activity Bar",
+      "kind": "nav",
+      "refersTo": "activity-bar",
+      "description": "48px view switcher: Explorer, Services, Functions, Workflows.",
+      "html": "<nav class=\"ds-activity\"><button class=\"ds-activity-item\" aria-label=\"Explorer\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8\"/><path d=\"M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z\"/><path d=\"M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1\"/></svg></button><button class=\"ds-activity-item is-active\" aria-label=\"Services\" aria-pressed=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\"/><rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\"/><line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\"/><line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\"/></svg></button></nav>",
+      "css": ".ds-activity { display: flex; flex-direction: column; width: 48px; padding-top: 4px; background: var(--color-panel, #181818); border-right: 1px solid var(--color-border, #2b2b2b); } .ds-activity-item { position: relative; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 0; background: none; color: var(--color-faint, #8b8b8b); cursor: pointer; } .ds-activity-item:hover { color: var(--color-text, #cccccc); } .ds-activity-item.is-active { color: var(--color-bright, #e7e7e7); } .ds-activity-item.is-active::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: var(--color-bright, #e7e7e7); } .ds-activity-item:focus-visible { outline: 1px solid var(--color-accent, #0078d4); outline-offset: -1px; }"
+    },
+    {
+      "name": "Editor Tabs",
+      "kind": "nav",
+      "refersTo": "editor-tab",
+      "description": "35px tab strip; the canvas tab is always present and first.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><div class=\"ds-tab is-active\" role=\"tab\" aria-selected=\"true\">transaction-analysis</div><div class=\"ds-tab\" role=\"tab\">risk.py</div></div>",
+      "css": ".ds-tabs { display: flex; height: 35px; background: var(--color-panel, #181818); border-bottom: 1px solid var(--color-border, #2b2b2b); } .ds-tab { position: relative; display: flex; align-items: center; padding: 0 12px; border-right: 1px solid var(--color-border, #2b2b2b); background: var(--color-panel, #181818); color: var(--color-muted, #9d9d9d); font: 400 13px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; } .ds-tab:hover { color: var(--color-text, #cccccc); } .ds-tab.is-active { background: var(--color-obsidian, #1f1f1f); color: var(--color-bright, #e7e7e7); } .ds-tab.is-active::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 1px; background: var(--color-accent, #0078d4); }"
+    },
+    {
+      "name": "Function Node",
+      "kind": "card",
+      "refersTo": "function-node",
+      "description": "Signature canvas card: identity dot header, sans name, mono ports, result row.",
+      "html": "<div class=\"ds-node\"><div class=\"ds-node-head\"><span class=\"ds-node-dot\"></span>Python<span class=\"ds-node-time\">12ms</span></div><div class=\"ds-node-name\">Calculate Risk Score<div class=\"ds-node-remote\">calculate_risk_score</div></div><div class=\"ds-node-ports\"><div class=\"ds-port\"><i style=\"background:#4ec9b0\"></i>amount <span>number</span></div><div class=\"ds-port\"><i style=\"background:#3fb950\"></i>region <span>string</span></div></div><div class=\"ds-node-out\"><span>8.3333</span> result</div></div>",
+      "css": ".ds-node { width: 240px; border: 1px solid var(--color-border-strong, #3c3c3c); border-radius: 6px; background: var(--color-panel, #181818); box-shadow: 0 6px 18px -10px rgba(0,0,0,0.8); color: var(--color-text, #cccccc); font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; } .ds-node:hover { border-color: #4a4a4a; } .ds-node:focus-visible, .ds-node.is-selected { border-color: var(--color-accent, #0078d4); outline: none; } .ds-node-head { display: flex; align-items: center; gap: 6px; padding: 8px 12px 0; font-size: 11.5px; color: var(--color-muted, #9d9d9d); } .ds-node-dot { width: 8px; height: 8px; border-radius: 9999px; background: #e5c07b; } .ds-node-time { margin-left: auto; font: 11px 'JetBrains Mono Variable', Consolas, monospace; } .ds-node-name { padding: 0 12px 8px; font-size: 13.5px; font-weight: 500; color: var(--color-bright, #e7e7e7); } .ds-node-remote { font: 400 11px 'JetBrains Mono Variable', Consolas, monospace; color: var(--color-muted, #9d9d9d); } .ds-node-ports { border-top: 1px solid var(--color-border, #2b2b2b); padding: 6px 0; } .ds-port { position: relative; display: flex; gap: 8px; padding: 3px 12px; font: 12px 'JetBrains Mono Variable', Consolas, monospace; } .ds-port i { position: absolute; left: -5px; top: 6px; width: 9px; height: 9px; border-radius: 9999px; box-sizing: border-box; border: 2px solid var(--color-slate, #2b2b2b); } .ds-port span { font-size: 11px; color: var(--color-faint, #8b8b8b); } .ds-node-out { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--color-border, #2b2b2b); padding: 6px 12px; font: 12px 'JetBrains Mono Variable', Consolas, monospace; } .ds-node-out span { font-size: 11px; color: var(--color-muted, #9d9d9d); }"
+    },
+    {
+      "name": "List Row",
+      "kind": "custom",
+      "refersTo": "list-row",
+      "description": "Tree and list rows in side bars: hover and selected fills from Dark Modern.",
+      "html": "<div class=\"ds-list\"><div class=\"ds-row\" tabindex=\"0\">statistics-pipeline</div><div class=\"ds-row is-selected\" tabindex=\"0\">transaction-analysis</div></div>",
+      "css": ".ds-list { width: 240px; background: var(--color-panel, #181818); padding: 4px 0; } .ds-row { display: flex; align-items: center; height: 22px; padding: 0 16px; color: var(--color-text, #cccccc); font: 400 13px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; } .ds-row:hover { background: var(--color-hover, #2a2d2e); } .ds-row.is-selected { background: var(--color-selected, #37373d); color: var(--color-bright, #e7e7e7); } .ds-row:focus-visible { outline: 1px solid var(--color-accent, #0078d4); outline-offset: -1px; }"
+    },
+    {
+      "name": "Panel Tabs",
+      "kind": "nav",
+      "refersTo": "panel-tab",
+      "description": "Bottom panel tabs: Problems, Output, Run trace, Terminal, with count badge.",
+      "html": "<div class=\"ds-ptabs\"><button class=\"ds-ptab\">Problems <span class=\"ds-badge\">2</span></button><button class=\"ds-ptab\">Output</button><button class=\"ds-ptab is-active\">Run trace</button><button class=\"ds-ptab\">Terminal</button></div>",
+      "css": ".ds-ptabs { display: flex; gap: 4px; height: 35px; padding-left: 12px; background: var(--color-panel, #181818); } .ds-ptab { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; background: none; color: var(--color-muted, #9d9d9d); font: 400 11.5px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; } .ds-ptab:hover { color: var(--color-text, #cccccc); } .ds-ptab.is-active { color: var(--color-bright, #e7e7e7); } .ds-ptab.is-active::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 4px; height: 1px; background: var(--color-accent-text, #4daafc); } .ds-ptab:focus-visible { outline: 1px solid var(--color-accent, #0078d4); outline-offset: -1px; } .ds-badge { min-width: 18px; padding: 0 6px; border-radius: 9999px; background: #4d4d4d; color: var(--color-bright, #e7e7e7); font-size: 11px; text-transform: none; letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Category Standard, Played Straight",
+    "overview": "Polymuse looks like the tool its users already live in. The frame is VS Code Dark Modern: neutral greys in two layers, a 48px activity bar, uppercase view titles, 35px tab strips, a 22px status bar. The workflow canvas sits inside it as one more editor tab and speaks n8n's grammar: dotted ground, bordered node cards, coloured type ports, and edges that change state as a run moves through them. Nothing is invented to look different. Distinction comes from precision, density and correct state.\n\nThe surface is dense and quiet. Body text is 13px and most controls are 22 to 26px tall. Text carries hierarchy through grey steps (bright, text, muted, faint) far more than through size. Colour is rationed: one blue accent marks the thing you have selected, the thing that has focus, and the Run action. State colours (green, amber, red) report outcomes. Language colours appear only as 8px identity dots. Everything else is grey.\n\nThe world refuses quirk and ornament: no gradients, no glow, no tinted chrome, no display typography outside the single Welcome wordmark.",
+    "keyCharacteristics": [
+      "Two neutral layers: obsidian editor ground (#1f1f1f) and panel chrome (#181818). Both are neutral, not cool.",
+      "One blue accent, rationed to selection, focus, the primary Run action and that action's in-flight progress.",
+      "State is shape plus colour plus label: lucide check, triangle, cross, spinner, never colour alone.",
+      "System UI sans for all UI text; mono only for identifiers, values, types, code and timestamps.",
+      "1px borders, 4px and 6px radii, soft shadows only on things that float.",
+      "IDE density: 13px base, 22px rows, 26px controls."
+    ],
+    "rules": [
+      {
+        "name": "The Rationed Blue Rule",
+        "body": "The accent marks only selection, focus, the primary Run action and Run's in-flight progress. A link, a brand flourish, a category or a log line is never blue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Neutral Chrome Rule",
+        "body": "Both surface layers are true neutral greys (#181818 chrome, #1f1f1f ground). No cool or blue-black tint anywhere in the frame.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dot-Size Identity Rule",
+        "body": "A language colour is never larger than an 8px dot or a short text tag. It never fills a node, a header, a tab or an edge.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Trace Rule",
+        "body": "Run-trace rows render in text colour. Only error, warn and success messages take their state hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Means Machine Rule",
+        "body": "Mono is for identifiers, values, types, code and timestamps only. Human-facing names (function display names, library items, node titles, buttons) are sans.",
+        "section": "typography"
+      },
+      {
+        "name": "The Grey-Step Hierarchy Rule",
+        "body": "Rank text by the four grey steps before reaching for size or weight. Only four sizes above 13px exist in the whole product.",
+        "section": "typography"
+      },
+      {
+        "name": "The View-Title Rule",
+        "body": "Uppercase is reserved for the IDE's own region titles (side-bar views, collapsible sections, inspector sections, panel tabs). It titles a region; it never sits above another heading as an eyebrow.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float-Only Shadow Rule",
+        "body": "If it is docked in the workbench, it has no shadow. Only canvas nodes, canvas chrome, menus, toasts and modals cast one.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No-Glow Rule",
+        "body": "No coloured shadows, glows or gradients. Selection is a border colour change, never a halo.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the two neutral layers exact: obsidian (#1f1f1f) for editor and canvas ground, panel (#181818) for all chrome.",
+      "Do reserve the accent for selection, focus, the Run button and Run's in-flight progress; use accent-text (#4daafc) whenever the blue is text, stroke or icon.",
+      "Do pair every state colour with a lucide shape and an accessible label.",
+      "Do keep language colours to 8px dots and short trace tags.",
+      "Do set function names, node titles and library items in sans; reserve mono for identifiers, values, types, code and timestamps.",
+      "Do use 1px borders, 4px radii on controls and 6px on floating containers.",
+      "Do keep `color-scheme: dark` so native controls and scrollbars match.",
+      "Do keep the canvas tab present in the tab strip at all times.",
+      "Do turn off the flowing-edge and progress-line animations under reduced motion."
+    ],
+    "donts": [
+      "Don't tint the chrome cool or blue-black; the shipped chrome is neutral.",
+      "Don't use the accent for links, logos, categories, ports, log rows or decoration.",
+      "Don't fill a node, header, tab or edge with a language colour.",
+      "Don't colour ordinary run-trace rows; only error, warn and success messages are tinted.",
+      "Don't put shadows on docked regions, and never use coloured shadows, glows or gradients.",
+      "Don't use uppercase small text as an eyebrow above a heading; uppercase is for region titles only.",
+      "Don't introduce a display typeface or sizes above 15px outside the Welcome wordmark.",
+      "Don't signal state by colour alone."
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "hook": {
+    "enabled": true,
+    "limits": {
+      "maxFindings": 5,
+      "maxChars": 8000
+    }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [
+      "apps/desktop/dist-installer*/**",
+      "**/dist-installer*/**",
+      "dist-installer*/**"
+    ],
+    "ignoreValues": [
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "apps/desktop/dist-installer*/**"
+        ],
+        "createdAt": "2026-12-03T17:36:30.368Z",
+        "reason": "Claude triage: fires only on electron-builder output (bundled renderer copy); source apps/editor/src has no marquee, only the running-edge dash and indeterminate progress bar animations"
+      }
+    ]
+  }
+}
